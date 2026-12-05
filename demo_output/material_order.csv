@@ -1,0 +1,20 @@
+bid_part,manufacturer,product_code,product,kind,color_code,color_name,sheen,gallons_needed_incl_waste,order,purchased_gal,est_cost,supplied_by,price_source,effective_date
+BASE,Sherwin-Williams,SW-CONFLEX-FLAT,ConFlex XL Elastomeric Flat,finish,SW 7036,Accessible Beige,FLAT,60.85,13 x 5 gal,65.0,3445.0,Xtreme Paints,SAMPLE DATA - replace with supplier pricing,2026-11-01
+BASE,Sherwin-Williams,SW-BLOCKFILLER,PrepRite Block Filler,primer,,,,40.57,9 x 5 gal,45.0,1260.0,Xtreme Paints,SAMPLE DATA - replace with supplier pricing,2026-11-01
+BASE,Sherwin-Williams,SW-PROCRYL,Pro Industrial Pro-Cryl Universal Primer,primer,,,,0.46,1 x 1 gal,1.0,52.0,Xtreme Paints,SAMPLE DATA - replace with supplier pricing,2026-11-01
+BASE,Sherwin-Williams,SW-DRYFALL-FLAT,Pro Industrial Waterborne Acrylic Dryfall Flat,finish,SW 7006,Extra White,FLAT,2.26,1 x 5 gal,5.0,198.0,Xtreme Paints,SAMPLE DATA - replace with supplier pricing,2026-11-01
+BASE,Sherwin-Williams,SW-PM200-EGS,ProMar 200 Zero VOC Interior Latex Eg-Shel,finish,,COLOR BY OWNER,EG-SHEL,2.21,3 x 1 gal,3.0,123.75,Xtreme Paints,SAMPLE DATA - replace with supplier pricing,2026-11-01
+BASE,Sherwin-Williams,SW-PM200-EGS,ProMar 200 Zero VOC Interior Latex Eg-Shel,finish,SW 7006,Extra White,EG-SHEL,46.98,9 x 5 gal + 2 x 1 gal,47.0,1693.5,Xtreme Paints,SAMPLE DATA - replace with supplier pricing,2026-11-01
+BASE,Sherwin-Williams,SW-PM200-EGS,ProMar 200 Zero VOC Interior Latex Eg-Shel,finish,SW 7674,Peppercorn,EG-SHEL,7.69,1 x 5 gal + 3 x 1 gal,8.0,302.75,Xtreme Paints,SAMPLE DATA - replace with supplier pricing,2026-11-01
+BASE,Sherwin-Williams,SW-PM200-PRIMER,ProMar 200 Zero VOC Interior Latex Primer,primer,,,,28.28,5 x 5 gal + 4 x 1 gal,29.0,855.0,Xtreme Paints,SAMPLE DATA - replace with supplier pricing,2026-11-01
+BASE,Sherwin-Williams,SW-PM200-SG,ProMar 200 Zero VOC Interior Latex Semi-Gloss,finish,SW 7674,Peppercorn,SEMI-GLOSS,0.48,1 x 1 gal,1.0,44.75,Xtreme Paints,SAMPLE DATA - replace with supplier pricing,2026-11-01
+ALT-1,Sherwin-Williams,SW-PROCRYL,Pro Industrial Pro-Cryl Universal Primer,primer,,,,1.95,2 x 1 gal,2.0,104.0,Xtreme Paints,SAMPLE DATA - replace with supplier pricing,2026-11-01
+ALT-1,Sherwin-Williams,SW-EPOXY-SG,Pro Industrial Water Based Catalyzed Epoxy Semi-Gloss,finish,SW 7006,Extra White,SEMI-GLOSS,3.89,4 x 1 gal,4.0,312.0,Xtreme Paints,SAMPLE DATA - replace with supplier pricing,2026-11-01
+
+bid_part,sundry_code,description,packages,est_cost
+BASE,TAPE-15,Masking tape 1.5in,32,200.0
+BASE,PAPER-PLASTIC,Masking paper / plastic roll,9,252.0
+BASE,CAULK-PAINTERS,Painters caulk 10.1 oz,42,189.0
+BASE,PATCH-LITE,Lightweight spackle / patch,7,126.0
+BASE,ROLLER-KIT,Roller covers / brushes / sandpaper kit,13,455.0
+BASE,DOOR-KIT,Door / frame mini-roller and tack cloth kit,3,36.0

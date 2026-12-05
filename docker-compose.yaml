@@ -1,0 +1,15 @@
+# Deploy on a Docker host:  XP_BASIC_AUTH=user:password docker compose up -d --build
+services:
+  app:
+    build: .
+    image: xtreme-estimator:latest
+    restart: unless-stopped
+    environment:
+      - XP_BASIC_AUTH=${XP_BASIC_AUTH:?set XP_BASIC_AUTH=user:password}
+      - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY:-}
+    volumes:
+      - estimator_data:/data
+    ports:
+      - "8000:8000"
+volumes:
+  estimator_data:

@@ -1,0 +1,8 @@
+**/node_modules
+**/__pycache__
+**/.venv
+backend/data
+backend/.env
+demo_output
+frontend/dist
+*.zip

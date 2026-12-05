@@ -1,0 +1,15 @@
+services:
+  - type: web
+    name: xtreme-paints-estimator
+    runtime: docker
+    plan: starter
+    healthCheckPath: /api/health
+    envVars:
+      - key: XP_BASIC_AUTH
+        sync: false        # enter as  user:password  in the Render dashboard
+      - key: ANTHROPIC_API_KEY
+        sync: false        # optional
+    disk:
+      name: data
+      mountPath: /data
+      sizeGB: 5

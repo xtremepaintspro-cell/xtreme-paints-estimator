@@ -1,0 +1,102 @@
+XTREME PAINTS ESTIMATOR - INTERNAL ESTIMATE (CONFIDENTIAL)
+Project,Walkthrough - Riverside Medical Office TI,Revision,1,Bid - 10/22,Approved,2026-12-05T19:34:42+00:00
+
+TAKEOFF AND COST BY LINE
+measurement_id,description,room,surface,finish_tag,alternate,sheet,pdf_page,basis,basis_note,length_ft,area_sf,height_ft,height_basis,height_source,deductions_sf,quantity,unit,material_sf,primer_coats,finish_coats,primer_gal,finish_gal,hrs_prep,hrs_protect,hrs_prime,hrs_finish,hrs_cleanup,labor_hours,labor_override_reason,labor_cost,material_cost_allocated
+1,"101 LOBBY wall (N, E, W) PT-1",101,wall,PT-1,,A-101,2,calibrated,,67.17,,12.0,explicit,"A-601 finish schedule, room 101: CLG HT 12'-0""",0,806.04,SF,806.04,1,2,2.533,5.067,2.02,1.34,3.22,7.16,0.54,14.28,,978.18,259.23
+2,101 LOBBY wall (S) PT-3,101,wall,PT-3,,A-101,2,calibrated,,29.33,,12.0,explicit,"A-601 finish schedule, room 101: CLG HT 12'-0""",0,351.96,SF,351.96,1,2,1.106,2.212,0.88,0.59,1.41,3.13,0.23,6.24,,427.44,157.3
+3,102 OFFICE wall (All) PT-1,102,wall,PT-1,,A-101,2,calibrated,,77.0,370.45,9.0,explicit,"A-601 finish schedule, room 102: CLG HT 9'-0""",21.0,672.0,SF,672.0,1,2,2.112,4.224,1.68,1.12,2.69,5.97,0.45,11.91,,815.84,216.11
+4,102 OFFICE ceiling PT-1,102,ceiling,PT-1,,A-101,2,calibrated,,77.0,370.45,,,,0,370.45,SF,370.45,1,2,1.164,2.329,0.74,0.74,1.85,4.12,0.25,7.7,,527.45,119.14
+5,103 OFFICE wall (All) PT-1,103,wall,PT-1,,A-101,2,calibrated,,95.67,547.01,9.0,allowance,"ESTIMATOR ALLOWANCE: 9'-0"" to match office 102 pending Addendum 2 (RFI)",0,861.03,SF,861.03,1,2,2.706,5.412,2.15,1.44,3.44,7.65,0.57,15.25,,1044.63,276.9
+6,103 OFFICE ceiling PT-1,103,ceiling,PT-1,,A-101,2,calibrated,,95.67,547.01,,,,0,547.01,SF,547.01,1,2,1.719,3.438,1.09,1.09,2.74,6.08,0.36,11.36,,778.16,175.9
+7,105 CORRIDOR wall (All) PT-1,105,wall,PT-1,,A-101,2,calibrated,,169.33,472.0,9.0,explicit,"A-601 finish schedule, room 105: CLG HT 9'-0""",0,1523.97,SF,1523.97,1,2,4.79,9.579,3.81,2.54,6.1,13.55,1.02,27.02,,1850.87,490.12
+8,105 CORRIDOR ceiling PT-1,105,ceiling,PT-1,,A-101,2,calibrated,,169.33,472.0,,,,0,472.0,SF,472.0,1,2,1.483,2.967,0.94,0.94,2.36,5.24,0.31,9.79,,670.62,151.79
+9,104 CONFERENCE wall (All) PT-2,104,wall,PT-2,,A-101,2,calibrated,,124.5,901.39,10.0,explicit,"A-601 finish schedule, room 104: CLG HT 10'-0""",21.0,1224.0,SF,1224.0,1,2,3.847,7.694,3.06,2.04,4.9,10.88,0.82,21.7,,1486.45,419.22
+10,107 STORAGE wall (All) PT-1,107,wall,PT-1,,A-101,2,calibrated,,99.67,616.84,14.0,explicit,"A-601 finish schedule, room 107: CLG HT 14'-0""",21.0,1374.38,SF,1374.38,1,2,4.319,8.639,3.44,2.29,5.5,12.22,0.92,24.37,,1669.35,441.99
+11,107 STORAGE exposed structure PT-4,107,exposed_structure,PT-4,,A-101,2,calibrated,,99.67,616.84,,,,0,616.84,SF,616.84,0,1,0.0,2.262,1.54,2.06,0,1.76,0.41,5.77,,395.25,198.18
+12,106 RESTROOM wall (All) PT-1,106,wall,PT-1,,A-101,2,calibrated,,69.0,265.45,8.0,explicit,"A-601 finish schedule, room 106: CLG HT 8'-0""",21.0,531.0,SF,531.0,1,2,1.669,3.338,1.33,0.89,2.12,4.72,0.35,9.41,,644.59,170.79
+13,106 RESTROOM ceiling PT-1,106,ceiling,PT-1,,A-101,2,calibrated,,69.0,265.45,,,,0,265.45,SF,265.45,1,2,0.834,1.669,0.53,0.53,1.33,2.95,0.18,5.52,,378.12,85.37
+14,102 OFFICE frame (Door 102) PT-2,102,frame,PT-2,,,,explicit,Door 102 listed in door schedule A-602 p.1,,,,,,0,1.0,EA,8.5,1,2,0.031,0.053,0.17,0.13,0.25,0.67,0.05,1.27,,87.0,8.44
+15,103 OFFICE frame (Door 103) PT-2,103,frame,PT-2,,,,explicit,Door 103 listed in door schedule A-602 p.1,,,,,,0,1.0,EA,8.5,1,2,0.031,0.053,0.17,0.13,0.25,0.67,0.05,1.27,,87.0,8.44
+16,104 CONFERENCE frame (Door 104A) PT-2,104,frame,PT-2,,,,explicit,Door 104A listed in door schedule A-602 p.1,,,,,,0,1.0,EA,8.5,1,2,0.031,0.053,0.17,0.13,0.25,0.67,0.05,1.27,,87.0,8.44
+17,106 RESTROOM door (Door 106) PT-1,106,door,PT-1,,,,explicit,Door 106 listed in door schedule A-602 p.1,,,,,,0,2.0,EA,42.0,1,2,0.154,0.264,0.33,0.2,0.5,1.14,0.1,2.27,,155.5,26.93
+18,106 RESTROOM frame (Door 106) PT-1,106,frame,PT-1,,,,explicit,Door 106 listed in door schedule A-602 p.1,,,,,,0,1.0,EA,8.5,1,2,0.031,0.053,0.17,0.13,0.25,0.67,0.05,1.27,,87.0,5.41
+19,107 STORAGE door (Door 107) PT-2,107,door,PT-2,,,,explicit,Door 107 listed in door schedule A-602 p.1,,,,,,0,2.0,EA,42.0,1,2,0.154,0.264,0.33,0.2,0.5,1.14,0.1,2.27,,155.5,42.02
+20,107 STORAGE frame (Door 107) PT-2,107,frame,PT-2,,,,explicit,Door 107 listed in door schedule A-602 p.1,,,,,,0,1.0,EA,8.5,1,2,0.031,0.053,0.17,0.13,0.25,0.67,0.05,1.27,,87.0,8.44
+22,North elevation exterior wall EXT-1,,exterior_wall,EXT-1,,A-201,3,calibrated,,208.0,1560.0,,,,192,1368.0,SF,1368.0,1,2,20.064,30.096,4.56,2.74,9.12,17.1,1.14,34.66,,2374.21,2327.01
+23,South elevation exterior wall EXT-1,,exterior_wall,EXT-1,,A-201,3,calibrated,,196.0,1440.0,,,,42,1398.0,SF,1398.0,1,2,20.504,30.756,4.66,2.8,9.32,17.48,1.17,35.43,,2426.96,2378.04
+12,106 RESTROOM wall (All) PT-1 -> ALT-1 EP-1,106,wall,EP-1,ALT-1,A-101,2,calibrated,,69.0,265.45,8.0,explicit,"A-601 finish schedule, room 106: CLG HT 8'-0""",21.0,531.0,SF,531.0,1,2,1.947,3.894,1.33,0.89,2.12,4.72,0.35,9.41,,644.59,0.0
+
+MATERIALS (BASE BID)
+code,description,kind,color_code,color_name,sheen,gallons_needed,packages,purchased_gal,cost,included,price_source,effective_date
+SW-BLOCKFILLER,PrepRite Block Filler,primer,,,,40.57,9 x 5 gal,45.0,1260.0,yes,SAMPLE DATA - replace with supplier pricing,2026-11-01
+SW-PM200-PRIMER,ProMar 200 Zero VOC Interior Latex Primer,primer,,,,28.28,5 x 5 gal + 4 x 1 gal,29.0,855.0,yes,SAMPLE DATA - replace with supplier pricing,2026-11-01
+SW-PROCRYL,Pro Industrial Pro-Cryl Universal Primer,primer,,,,0.46,1 x 1 gal,1.0,52.0,yes,SAMPLE DATA - replace with supplier pricing,2026-11-01
+SW-CONFLEX-FLAT,ConFlex XL Elastomeric Flat,finish,SW 7036,Accessible Beige,FLAT,60.85,13 x 5 gal,65.0,3445.0,yes,SAMPLE DATA - replace with supplier pricing,2026-11-01
+SW-DRYFALL-FLAT,Pro Industrial Waterborne Acrylic Dryfall Flat,finish,SW 7006,Extra White,FLAT,2.26,1 x 5 gal,5.0,198.0,yes,SAMPLE DATA - replace with supplier pricing,2026-11-01
+SW-PM200-EGS,ProMar 200 Zero VOC Interior Latex Eg-Shel,finish,,COLOR BY OWNER,EG-SHEL,2.21,3 x 1 gal,3.0,123.75,yes,SAMPLE DATA - replace with supplier pricing,2026-11-01
+SW-PM200-EGS,ProMar 200 Zero VOC Interior Latex Eg-Shel,finish,SW 7006,Extra White,EG-SHEL,46.98,9 x 5 gal + 2 x 1 gal,47.0,1693.5,yes,SAMPLE DATA - replace with supplier pricing,2026-11-01
+SW-PM200-EGS,ProMar 200 Zero VOC Interior Latex Eg-Shel,finish,SW 7674,Peppercorn,EG-SHEL,7.69,1 x 5 gal + 3 x 1 gal,8.0,302.75,yes,SAMPLE DATA - replace with supplier pricing,2026-11-01
+SW-PM200-SG,ProMar 200 Zero VOC Interior Latex Semi-Gloss,finish,SW 7674,Peppercorn,SEMI-GLOSS,0.48,1 x 1 gal,1.0,44.75,yes,SAMPLE DATA - replace with supplier pricing,2026-11-01
+
+SUNDRIES
+code,description,basis,basis_qty,per_package,packages,unit_price,extended,included
+TAPE-15,Masking tape 1.5in,sf,12508.63,400.0,32,6.25,200.0,True
+PAPER-PLASTIC,Masking paper / plastic roll,sf,12508.63,1500.0,9,28.0,252.0,True
+CAULK-PAINTERS,Painters caulk 10.1 oz,sf,12508.63,300.0,42,4.5,189.0,True
+PATCH-LITE,Lightweight spackle / patch,sf,12508.63,2000.0,7,18.0,126.0,True
+ROLLER-KIT,Roller covers / brushes / sandpaper kit,sf,12508.63,1000.0,13,35.0,455.0,True
+DOOR-KIT,Door / frame mini-roller and tack cloth kit,ea,9.0,4.0,3,12.0,36.0,True
+
+EQUIPMENT
+code,description,days,rate,extended
+LIFT-SCISSOR-19,19 ft electric scissor lift,3,185.0,555.0
+
+PRICE BUILD-UP
+"Paint materials (primer + finish, rounded to packages)",7974.75
+Sundries / consumables,1258.0
+"Sales tax 8.25% on $9,232.75 (materials)",761.7
+Labor 251.30 hr x $68.50/hr (PAINTER),17214.05
+Night-work premium (not applied),0.0
+Equipment / lifts,555.0
+Mobilization,750.0
+Travel 0 trips x $0.00,0.0
+= Direct cost,28513.5
+Overhead 10.0% x direct cost,2851.35
+Contingency 3.0% x (direct + overhead),940.95
+= Total cost,32305.8
+Price = cost x (1 + 20.0% markup),38766.96
+"Profit (price - cost); gross margin 16.67%, markup on cost 20.00%",6461.16
+Allowance: Touch-up after other trades (owner-directed),1500.0
+= BASE BID,40266.96
+Price if markup mode,38766.96
+Price if target-margin mode,39397.32
+
+ALTERNATES
+alternate,calculation,net_price
+ALT-1,"ALT-1 = price of alternate work $1,639.50 - price of base work it replaces $1,365.74 = $273.76",273.76
+
+MANUAL OVERRIDES
+
+SETTINGS
+bid_type,standard
+pricing_mode,markup
+markup_pct,20.0
+target_margin_pct,18.0
+overhead_pct,10.0
+contingency_pct,3.0
+waste_pct,10.0
+tax_pct,8.25
+tax_applies_to,materials
+labor_rate_code,PAINTER
+night_work,False
+night_premium_pct,15.0
+mobilization,750.0
+travel_trips,0
+travel_cost_per_trip,0.0
+equipment,"[{'code': 'LIFT-SCISSOR-19', 'days': 3}]"
+allowances,"[{'description': 'Touch-up after other trades (owner-directed)', 'amount': 1500}]"
+overrides,[]
+proposal_valid_days,30
+
+WARNINGS

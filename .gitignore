@@ -1,0 +1,13 @@
+backend/.env
+backend/data/
+backend/.venv/
+.venv/
+__pycache__/
+*.pyc
+frontend/node_modules/
+frontend/dist/
+demo_output/demo_data/
+deploy/
+*.zip
+.pytest_cache/
+backend/sample_data/bid_package/
