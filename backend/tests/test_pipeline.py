@@ -127,7 +127,7 @@ def test_exports(walkthrough):
     pdf = walkthrough["proposal_pdf"]
     assert pdf[:4] == b"%PDF"
     text = "".join(p.get_text() for p in pymupdf.open(stream=pdf, filetype="pdf"))
-    for needle in ("XTREME PAINTS LLC", "BASE BID", "Scope of work", "Alternates", "ALT-1", "Allowances", "Inclusions", "Exclusions"):
+    for needle in ("Xtreme Paints LLC", "BASE BID", "Scope of work", "Alternates", "ALT-1", "Allowances", "Inclusions", "Exclusions"):
         assert needle in text, needle
     text = text.replace("lost profits", "")   # contract term (limitation of liability), not a cost figure
     for needle in ("Terms and conditions", "Payment terms", "Warranty", "Acceptance", "Page 1 of"):

@@ -65,6 +65,18 @@ def _x(text) -> str:
     return escape(str(text or "")).replace("\n", "<br/>")
 
 
+def _is_dark(path) -> bool:
+    """True when the logo has a dark background (drawn straight onto the dark cover band)."""
+    try:
+        from PIL import Image as PILImage
+        im = PILImage.open(path).convert("RGBA")
+        w, h = im.size
+        px = [im.getpixel(p) for p in ((1, 1), (w - 2, 1), (1, h - 2), (w - 2, h - 2))]
+        return all(a > 200 and (r + g + b) / 3 < 50 for r, g, b, a in px)
+    except Exception:
+        return False
+
+
 class _Numbered(rl_canvas.Canvas):
     """Two-pass canvas so the footer can say 'Page X of Y'."""
 
@@ -161,6 +173,7 @@ def build(rev: dict, questions: list[dict] | None = None, preview: bool = False)
     st = _styles()
     number = f"{p['id']}-{rev['number']}" if not preview else f"{p['id']}-PREVIEW"
     logo = proposal.logo_path(co.get("logo") or "")
+    logo_dark = _is_dark(logo) if logo else False
     buf = io.BytesIO()
 
     def wordmark(c, x, y, scale=1.0, dark=False):
@@ -197,7 +210,7 @@ def build(rev: dict, questions: list[dict] | None = None, preview: bool = False)
     def footer(c, page, total):
         c.saveState()
         if page > 1:
-            draw_logo(c, LM, H - 58, 170, 34)
+            draw_logo(c, LM, H - 64, 170, 46)
             c.setFillColor(INK)
             c.setFont("Helvetica-Bold", 9)
             c.drawRightString(W - RM, H - 36, sec.get("title") or "Painting Proposal")
@@ -226,11 +239,13 @@ def build(rev: dict, questions: list[dict] | None = None, preview: bool = False)
 
     def cover(c, doc):
         c.saveState()
-        c.setFillColor(INK)
+        c.setFillColor(colors.black if logo_dark else INK)
         c.rect(0, H - 230, W, 230, fill=1, stroke=0)
         c.setFillColor(BRAND)
         c.rect(0, H - 238, W, 8, fill=1, stroke=0)
-        if logo:
+        if logo and logo_dark:
+            draw_logo(c, LM - 6, H - 168, 260, 150)
+        elif logo:
             c.setFillColor(colors.white)
             c.roundRect(LM - 8, H - 150, 252, 104, 6, fill=1, stroke=0)
             draw_logo(c, LM, H - 142, 236, 88)
@@ -239,6 +254,18 @@ def build(rev: dict, questions: list[dict] | None = None, preview: bool = False)
         c.setFillColor(colors.white)
         c.setFont("Helvetica", 9)
         y = H - 190
+        if logo and logo_dark:      # contact block on the right, beside the logo
+            c.setFont("Helvetica-Bold", 11)
+            c.drawRightString(W - RM, H - 90, co["name"])
+            c.setFont("Helvetica", 9)
+            yy = H - 106
+            for line in (co.get("address"), co.get("phone"), co.get("email"), co.get("website"),
+                         ("License / Reg. " + co["license"]) if co.get("license") else ""):
+                if line:
+                    c.drawRightString(W - RM, yy, line)
+                    yy -= 13
+            c.restoreState()
+            return
         for line in (co.get("address"), "  |  ".join(x for x in (co.get("phone"), co.get("email"), co.get("website")) if x),
                      ("License / Reg. " + co["license"]) if co.get("license") else ""):
             if line:

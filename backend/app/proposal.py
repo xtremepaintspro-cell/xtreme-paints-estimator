@@ -11,12 +11,13 @@ import hashlib
 import io
 import re
 from datetime import date, timedelta
+from pathlib import Path
 
 from . import db
 
 DEFAULT_COMPANY = {
     "name": "Xtreme Paints LLC", "tagline": "Commercial Painting Contractor", "address": "", "phone": "", "email": "",
-    "website": "", "license": "", "logo": "",
+    "website": "", "license": "", "logo": "default",
     "signer_name": "", "signer_title": "", "estimator_name": "", "estimator_phone": "", "estimator_email": "",
 }
 
@@ -208,7 +209,12 @@ def clear_logo() -> dict:
     return c
 
 
+DEFAULT_LOGO = Path(__file__).resolve().parent / "assets" / "logo_default.png"
+
+
 def logo_path(name: str):
+    if name == "default":
+        return DEFAULT_LOGO if DEFAULT_LOGO.exists() else None
     if not name or not re.fullmatch(r"[0-9a-f]{20}\.png", name):
         return None
     p = db.FILES_DIR / "logos" / name

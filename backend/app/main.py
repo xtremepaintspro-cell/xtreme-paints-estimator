@@ -717,6 +717,14 @@ def delete_logo():
     return proposal.clear_logo()
 
 
+@app.get("/api/company/logo-current")
+def logo_current():
+    p = proposal.logo_path(proposal.get_company().get("logo") or "")
+    if not p:
+        raise HTTPException(404, "No logo")
+    return FileResponse(p, media_type="image/png", headers={"Cache-Control": "no-cache"})
+
+
 @app.get("/api/company/logo/{name}")
 def logo_file(name: str):
     p = proposal.logo_path(name)

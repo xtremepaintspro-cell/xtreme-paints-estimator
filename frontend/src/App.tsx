@@ -68,7 +68,9 @@ function Shell() {
   return (
     <>
       <div className="topbar">
-        <div className="brand"><span className="bars"><i /><i /><i /></span>XTREME PAINTS <small>Estimator</small></div>
+        <div className="brand"><img className="brandlogo" src="/api/company/logo-current" alt="Xtreme Paints"
+          onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = "none"; (e.currentTarget.nextSibling as HTMLElement).style.display = "flex"; }} />
+          <span className="row" style={{ display: "none", gap: 10 }}><span className="bars"><i /><i /><i /></span>XTREME PAINTS</span> <small>Estimator</small></div>
         <div className="proj">
           {project && (
             <select value={pid ?? ""} onChange={(e) => go(Number(e.target.value), tab)}>
