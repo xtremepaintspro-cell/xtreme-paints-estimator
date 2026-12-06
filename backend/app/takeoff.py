@@ -7,11 +7,11 @@ from . import db, geometry, ingest
 from .textutil import norm
 from .units import parse_ft_in
 
-QTY_FIELDS = {"points", "height_ft", "deductions", "faces_per_unit", "sf_per_unit", "tool", "measure_kind",
+QTY_FIELDS = {"points", "segment_heights", "height_ft", "deductions", "faces_per_unit", "sf_per_unit", "tool", "measure_kind",
               "quantity", "basis", "calibration_id", "scope_item_id"}
 MEAS_FIELDS = {"page_id", "calibration_id", "scope_item_id", "tool", "points", "measure_kind", "label", "height_ft",
                "height_source", "height_basis", "deductions", "faces_per_unit", "sf_per_unit", "quantity", "unit",
-               "basis", "basis_note", "notes", "duplicate_ok_reason", "source_ref"}
+               "basis", "basis_note", "notes", "duplicate_ok_reason", "source_ref", "segment_heights", "color"}
 KIND_FOR_SURFACE = {"wall": "wall_area", "exterior_wall": "area", "ceiling": "ceiling_area", "exposed_structure": "ceiling_area",
                     "door": "count", "frame": "count", "trim": "length", "specialty": "area"}
 
@@ -29,15 +29,18 @@ def page_row(page_id: int) -> dict:
 
 def add_calibration(page_id: int, data: dict) -> dict:
     p = page_row(page_id)
+    typed = (data.get("typed_scale") or "").strip()
+    if not typed and (not data.get("p1") or not data.get("p2") or data.get("known_length_ft") in (None, "")):
+        raise TakeoffError("Pick both ends of a known dimension and enter its length, or type the drawing scale.")
     cal = geometry.calibrate(
-        data["p1"], data["p2"], float(data["known_length_ft"]), p,
+        data.get("p1"), data.get("p2"), float(data["known_length_ft"]) if not typed else None, p,
         data.get("check_p1"), data.get("check_p2"),
         float(data["check_known_ft"]) if data.get("check_known_ft") not in (None, "") else None,
-        data.get("region"),
+        data.get("region"), typed_scale=typed,
     )
     cid = db.insert("calibrations", {
         "page_id": page_id, "name": data.get("name") or ("Viewport" if data.get("region") else "Sheet"),
-        "known_source": data.get("known_source", ""), "override_reason": data.get("override_reason", ""),
+        "known_source": data.get("known_source", "") or (f"Typed scale {cal['typed_scale']}" if typed else ""), "override_reason": data.get("override_reason", ""),
         "created_at": db.now_iso(), **cal,
     })
     recompute_page(page_id)

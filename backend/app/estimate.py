@@ -134,6 +134,7 @@ def _line(m: dict, si: dict, inherited: bool) -> dict:
         "label": m["label"] if not inherited else f"{m['label']} -> {si['alternate']} {si['finish_tag']}",
         "quantity": m["quantity"], "unit": m["unit"], "basis": m["basis"], "basis_note": m["basis_note"],
         "height_ft": m["height_ft"], "height_basis": m["height_basis"], "height_source": m["height_source"],
+        "segments": [sg for sg in (m.get("segments") or []) if sg.get("basis") != "default"],
         "length_ft": m["length_ft"], "area_sf": m["area_sf"], "deductions": m["deductions"],
         "sf_per_unit": m["sf_per_unit"], "faces_per_unit": m["faces_per_unit"],
         "sheet": m.get("sheet_number") or "", "pdf_page": m.get("pdf_page_number"),

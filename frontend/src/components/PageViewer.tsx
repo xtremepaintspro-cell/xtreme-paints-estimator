@@ -12,14 +12,18 @@ type Props = {
   onDouble?: () => void;
   onMove?: (p: Pt) => void;
   snap?: (p: Pt, scale: number) => Pt;
+  // handle dragging (edit tool): return true from onDragStart to take over the drag instead of panning
+  onDragStart?: (p: Pt, scale: number) => boolean;
+  onDragMove?: (p: Pt) => void;
+  onDragEnd?: (p: Pt, moved: boolean) => void;
   children?: (scale: number) => React.ReactNode;  // overlay content inside <svg>, receives zoom for stroke widths
   status?: React.ReactNode;
 };
 
-export default function PageViewer({ page, highlight, tool, onPoint, onDouble, onMove, snap, children, status }: Props) {
+export default function PageViewer({ page, highlight, tool, onPoint, onDouble, onMove, snap, onDragStart, onDragMove, onDragEnd, children, status }: Props) {
   const box = useRef<HTMLDivElement>(null);
   const [view, setView] = useState({ s: 1, tx: 0, ty: 0 });
-  const drag = useRef<{ x: number; y: number; tx: number; ty: number; moved: boolean } | null>(null);
+  const drag = useRef<{ x: number; y: number; tx: number; ty: number; moved: boolean; handle?: boolean } | null>(null);
   const [cursor, setCursor] = useState<Pt | null>(null);
 
   const fit = () => {
@@ -67,7 +71,8 @@ export default function PageViewer({ page, highlight, tool, onPoint, onDouble, o
   };
 
   const down = (e: React.MouseEvent) => {
-    drag.current = { x: e.clientX, y: e.clientY, tx: view.tx, ty: view.ty, moved: false };
+    const handle = e.button === 0 && !e.shiftKey && !!tool && !!onDragStart && onDragStart(toPage(e), view.s);
+    drag.current = { x: e.clientX, y: e.clientY, tx: view.tx, ty: view.ty, moved: false, handle };
   };
   const move = (e: React.MouseEvent) => {
     let p = toPage(e);
@@ -76,6 +81,11 @@ export default function PageViewer({ page, highlight, tool, onPoint, onDouble, o
     onMove?.(p);
     const d = drag.current;
     if (!d) return;
+    if (d.handle) {
+      if (Math.abs(e.clientX - d.x) + Math.abs(e.clientY - d.y) > 2) d.moved = true;
+      if (d.moved) onDragMove?.(p);
+      return;
+    }
     const panning = !tool || e.buttons === 2 || e.buttons === 4 || e.shiftKey;
     if (!panning) return;
     if (Math.abs(e.clientX - d.x) + Math.abs(e.clientY - d.y) > 3) d.moved = true;
@@ -84,6 +94,12 @@ export default function PageViewer({ page, highlight, tool, onPoint, onDouble, o
   const up = (e: React.MouseEvent) => {
     const d = drag.current;
     drag.current = null;
+    if (d?.handle) {
+      let p = toPage(e);
+      if (snap) p = snap(p, view.s);
+      onDragEnd?.(p, d.moved);
+      return;
+    }
     if (d?.moved || e.button !== 0 || !tool) return;
     let p = toPage(e);
     if (snap) p = snap(p, view.s);

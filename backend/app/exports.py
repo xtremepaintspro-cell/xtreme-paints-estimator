@@ -32,14 +32,15 @@ def internal_csv(rev: dict) -> str:
     w.writerow([])
     w.writerow(["TAKEOFF AND COST BY LINE"])
     w.writerow(["measurement_id", "description", "room", "surface", "finish_tag", "alternate", "sheet", "pdf_page", "basis",
-                "basis_note", "length_ft", "area_sf", "height_ft", "height_basis", "height_source", "deductions_sf", "quantity",
+                "basis_note", "length_ft", "area_sf", "height_ft", "height_basis", "height_source", "segment_heights", "deductions_sf", "quantity",
                 "unit", "material_sf", "primer_coats", "finish_coats", "primer_gal", "finish_gal", "hrs_prep", "hrs_protect",
                 "hrs_prime", "hrs_finish", "hrs_cleanup", "labor_hours", "labor_override_reason", "labor_cost", "material_cost_allocated"])
     for l in res["lines"]:
         ded = sum((d.get("width_ft") or 0) * (d.get("height_ft") or 0) * (d.get("qty") or 0) for d in (l.get("deductions") or []))
         w.writerow([l["measurement_id"], l["label"], l["room_number"], l["surface"], l["finish_tag"], l["alternate"], l["sheet"],
                     l["pdf_page"], l["basis"], l["basis_note"], l["length_ft"], l["area_sf"], l["height_ft"], l["height_basis"],
-                    l["height_source"], round(ded, 2), l["quantity"], l["unit"], l["material_sf"], l["primer_coats"], l["coats"],
+                    l["height_source"], "; ".join(f"seg {sg['n']}: {sg['length_ft']} LF x {sg['height_ft']} ft ({sg['basis']}: {sg['source']})" for sg in (l.get("segments") or [])),
+                    round(ded, 2), l["quantity"], l["unit"], l["material_sf"], l["primer_coats"], l["coats"],
                     l["primer_gal"], l["finish_gal"], *[l["hours"].get(a, 0) for a in ("prep", "protect", "prime", "finish", "cleanup")],
                     l["labor_hours"], (l.get("override") or {}).get("reason", ""), l["labor_cost"], l.get("material_cost", 0)])
     w.writerow([])

@@ -468,6 +468,41 @@ def unapprove_measurement(mid: int):
     return takeoff.unapprove(mid)
 
 
+# Highlights / markups: colored areas with labels. Notes only - they never change quantities or price.
+MARKUP_FIELDS = ("kind", "points", "color", "label", "note")
+
+
+@app.get("/api/projects/{pid}/markups")
+def list_markups(pid: int, page_id: int | None = None):
+    if page_id:
+        return db.q("SELECT * FROM markups WHERE project_id=? AND page_id=? ORDER BY id", (pid, page_id))
+    return db.q("SELECT * FROM markups WHERE project_id=? ORDER BY id", (pid,))
+
+
+@app.post("/api/projects/{pid}/markups")
+def add_markup(pid: int, body: dict):
+    _404(db.get("projects", pid))
+    pts = body.get("points") or []
+    if not body.get("page_id") or len(pts) < 2:
+        raise HTTPException(400, "A highlight needs a page and at least two points.")
+    vals = {k: body[k] for k in MARKUP_FIELDS if k in body}
+    mid = db.insert("markups", {"project_id": pid, "page_id": body["page_id"], "created_at": db.now_iso(), **vals})
+    return db.get("markups", mid)
+
+
+@app.patch("/api/markups/{mid}")
+def patch_markup(mid: int, body: dict):
+    _404(db.get("markups", mid))
+    db.update("markups", mid, {k: body[k] for k in MARKUP_FIELDS if k in body})
+    return db.get("markups", mid)
+
+
+@app.delete("/api/markups/{mid}")
+def delete_markup(mid: int):
+    db.execute("DELETE FROM markups WHERE id=?", (mid,))
+    return {"ok": True}
+
+
 @app.post("/api/pages/{page_id}/suggest")
 def suggest(page_id: int):
     return takeoff.suggest_from_vectors(page_id)
@@ -565,8 +600,11 @@ def review(pid: int) -> dict:
                    for i in items for iss in (i["issues"] or []) if not iss.get("resolved")]
     f = db.q("SELECT * FROM findings WHERE project_id=? AND status='open'", (pid,))
     est = estimate.live_estimate(pid)
-    allowances = [{"id": m["id"], "label": m["label"], "basis": m["basis"], "note": m["basis_note"] or m["height_source"]}
-                  for m in meas if m["status"] == "approved" and (m["basis"] == "allowance" or m["height_basis"] == "allowance")]
+    def _seg_allow(m):
+        return [sg for sg in (m.get("segments") or []) if sg.get("basis") == "allowance"]
+    allowances = [{"id": m["id"], "label": m["label"], "basis": m["basis"],
+                   "note": m["basis_note"] or m["height_source"] or "; ".join(f"segment {sg['n']}: {sg['height_ft']} ft - {sg['source']}" for sg in _seg_allow(m))}
+                  for m in meas if m["status"] == "approved" and (m["basis"] == "allowance" or m["height_basis"] == "allowance" or _seg_allow(m))]
     totals = {}
     for m in meas:
         if m["status"] == "approved" and m["quantity"] is not None:

@@ -170,6 +170,7 @@ CREATE TABLE IF NOT EXISTS calibrations (
     stated_scale_ft_per_pt REAL, stated_scale_error_pct REAL,
     warnings TEXT DEFAULT '[]',
     override_reason TEXT DEFAULT '',
+    typed_scale TEXT DEFAULT '',     -- e.g. 1/8" = 1'-0" when the scale was typed instead of picked
     created_at TEXT NOT NULL
 );
 
@@ -198,7 +199,22 @@ CREATE TABLE IF NOT EXISTS measurements (
     notes TEXT DEFAULT '',
     duplicate_ok_reason TEXT DEFAULT '',
     problems TEXT DEFAULT '[]',
-    source_ref TEXT DEFAULT '{}'     -- where an explicit quantity / height came from
+    source_ref TEXT DEFAULT '{}',    -- where an explicit quantity / height came from
+    segment_heights TEXT DEFAULT '[]', -- per wall segment overrides [{height_ft, basis, source} | null]
+    segments TEXT DEFAULT '[]',      -- computed per segment [{n, length_ft, height_ft, basis, source}]
+    color TEXT DEFAULT ''            -- optional display color on the drawing
+);
+
+CREATE TABLE IF NOT EXISTS markups (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    project_id INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+    page_id INTEGER NOT NULL REFERENCES pages(id) ON DELETE CASCADE,
+    kind TEXT NOT NULL DEFAULT 'polygon',   -- polygon | rect | polyline
+    points TEXT DEFAULT '[]',
+    color TEXT DEFAULT '#ffd400',
+    label TEXT DEFAULT '',
+    note TEXT DEFAULT '',
+    created_at TEXT NOT NULL
 );
 
 CREATE TABLE IF NOT EXISTS pricebook_items (
@@ -299,7 +315,7 @@ def reset_connection() -> None:
 JSON_COLS = {
     "doc_types", "words", "lines", "stated_scales", "nts_regions", "manual_fields", "bbox", "refs", "height_ref",
     "plan_tag_bbox", "sources", "alt_replaces", "issues", "locked_fields", "region", "p1", "p2", "check_p1", "check_p2",
-    "warnings", "points", "problems", "source_ref", "deductions", "data", "acknowledgements", "inputs", "results",
+    "warnings", "points", "problems", "segment_heights", "segments", "source_ref", "deductions", "data", "acknowledgements", "inputs", "results",
 }
 
 

@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import math
 
-from .units import find_all_dimensions
+from .units import find_all_dimensions, parse_scale
 
 DEFAULT_SF_PER_UNIT = {"door": 21.0, "frame": 8.5, "trim": 0.5}   # editable per measurement
 DEFAULT_FACES = {"door": 2.0}
@@ -52,24 +52,41 @@ def _nearest_label(labels: list[dict], pt) -> tuple[dict | None, float]:
 
 
 def calibrate(p1, p2, known_ft: float, page: dict, check_p1=None, check_p2=None, check_known_ft=None,
-              region=None) -> dict:
-    """Build a calibration from two picked points and a known length. Optionally verify against a second
-    known dimension. Returns calibration fields + warnings."""
-    if known_ft is None or known_ft <= 0:
-        raise ValueError("Known length must be a positive number of feet.")
-    d = dist(p1, p2)
-    if d < 5:
-        raise ValueError("Calibration points are too close together; pick the ends of a long dimension.")
-    ft_per_pt = known_ft / d
-    out = {"p1": list(p1), "p2": list(p2), "known_length_ft": known_ft, "ft_per_pt": ft_per_pt, "region": region,
+              region=None, typed_scale: str = "") -> dict:
+    """Build a calibration from two picked points and a known length, or from a typed scale such as
+    1/8" = 1'-0". Optionally verify against a second known dimension. Returns calibration fields + warnings."""
+    typed = None
+    if typed_scale:
+        found = parse_scale(typed_scale)
+        if not found:
+            raise ValueError("Could not read that scale. Type it like 1/8\" = 1'-0\" or 3/16\" = 1'-0\".")
+        typed = found[0]
+        ft_per_pt = typed["ft_per_pt"]
+        p1 = p2 = None
+        known_ft = None
+    else:
+        if known_ft is None or known_ft <= 0:
+            raise ValueError("Known length must be a positive number of feet.")
+        d = dist(p1, p2)
+        if d < 5:
+            raise ValueError("Calibration points are too close together; pick the ends of a long dimension.")
+        ft_per_pt = known_ft / d
+    out = {"p1": list(p1) if p1 else [], "p2": list(p2) if p2 else [], "known_length_ft": known_ft or 0,
+           "ft_per_pt": ft_per_pt, "region": region, "typed_scale": typed["text"] if typed else "",
            "warnings": [], "check_measured_ft": None, "check_error_pct": None,
            "stated_scale_ft_per_pt": None, "stated_scale_error_pct": None}
+    if typed:
+        out["warnings"].append({"code": "typed_scale", "severity": "warning",
+                                "message": f"Scale typed as {typed['text']}. This assumes the sheet is printed at full size; "
+                                           f"half-size sets, reduced PDFs and scans are not. Add a check dimension to verify."})
     if check_p1 and check_p2 and check_known_ft:
         measured = dist(check_p1, check_p2) * ft_per_pt
         err = (measured - check_known_ft) / check_known_ft * 100
         out.update(check_p1=list(check_p1), check_p2=list(check_p2), check_known_ft=check_known_ft,
                    check_measured_ft=round(measured, 3), check_error_pct=round(err, 2))
-        perpendicular = abs(((_angle(p1, p2) - _angle(check_p1, check_p2)) + 90) % 180 - 90) > 45
+        if typed and abs(err) <= 0.75:
+            out["warnings"] = [w for w in out["warnings"] if w["code"] != "typed_scale"]
+        perpendicular = bool(p1) and abs(((_angle(p1, p2) - _angle(check_p1, check_p2)) + 90) % 180 - 90) > 45
         if abs(err) > 2:
             out["warnings"].append({"code": "distortion", "severity": "blocker",
                                     "message": f"Check dimension measures {measured:.2f} ft vs {check_known_ft:.2f} ft known "
@@ -78,13 +95,22 @@ def calibrate(p1, p2, known_ft: float, page: dict, check_p1=None, check_p2=None,
         elif abs(err) > 0.75:
             out["warnings"].append({"code": "check_mismatch", "severity": "warning",
                                     "message": f"Check dimension is off by {err:+.2f}% - acceptable for estimating but verify."})
+    elif typed:
+        pass
     elif page.get("is_raster"):
         out["warnings"].append({"code": "raster_unverified", "severity": "warning",
                                 "message": "Scanned sheet: add a second known dimension (ideally perpendicular) to detect scan distortion."})
     else:
         out["warnings"].append({"code": "unverified", "severity": "info",
                                 "message": "No second dimension checked. Add one when available."})
-    mid = ((p1[0] + p2[0]) / 2, (p1[1] + p2[1]) / 2)
+    if p1:
+        mid = ((p1[0] + p2[0]) / 2, (p1[1] + p2[1]) / 2)
+    elif region:
+        mid = ((region[0] + region[2]) / 2, (region[1] + region[3]) / 2)
+    elif check_p1 and check_p2:
+        mid = ((check_p1[0] + check_p2[0]) / 2, (check_p1[1] + check_p2[1]) / 2)
+    else:
+        mid = ((page.get("width") or 0) / 2, (page.get("height") or 0) / 2)
     labels = [dict(s, kind="scale") for s in (page.get("stated_scales") or [])] + \
              [dict(n, kind="nts") for n in (page.get("nts_regions") or [])]
     if region:
@@ -143,7 +169,8 @@ def compute(m: dict, cal: dict | None) -> dict:
     pts = m.get("points") or []
     tool = m["tool"]
     kind = m["measure_kind"]
-    out = {"length_ft": None, "area_sf": None, "perimeter_ft": None, "count": None, "quantity": None, "unit": None}
+    out = {"length_ft": None, "area_sf": None, "perimeter_ft": None, "count": None, "quantity": None, "unit": None,
+           "segments": []}
     problems = []
     if kind == "count":
         out["unit"] = "EA"
@@ -186,10 +213,28 @@ def compute(m: dict, cal: dict | None) -> dict:
     ded = deduction_total(m.get("deductions"))
     if kind == "wall_area":
         h = m.get("height_ft")
-        if h is None:
+        ring = list(pts) + [pts[0]] if tool == "polygon" and len(pts) > 2 else list(pts)
+        seg_len = [dist(a, b) * k for a, b in zip(ring, ring[1:])]
+        overrides = m.get("segment_heights") or []
+        segs, total, missing = [], 0.0, False
+        for i, L in enumerate(seg_len):
+            ov = overrides[i] if i < len(overrides) and isinstance(overrides[i], dict) else None
+            if ov and ov.get("height_ft") not in (None, ""):
+                sh, src, basis = float(ov["height_ft"]), (ov.get("source") or "").strip(), ov.get("basis") or "explicit"
+                if not src:
+                    problems.append(f"Segment {i + 1} height needs a source sheet or allowance reason.")
+            elif h is not None:
+                sh, src, basis = float(h), "", "default"
+            else:
+                sh, src, basis, missing = None, "", "", True
+            segs.append({"n": i + 1, "length_ft": round(L, 2), "height_ft": sh, "basis": basis, "source": src})
+            if sh is not None:
+                total += L * sh
+        out["segments"] = segs
+        if missing:
             problems.append("Wall height is missing. Enter a verified height (and its source) or mark it as an estimator allowance.")
         else:
-            out["quantity"] = round(length * float(h) - ded, 2)
+            out["quantity"] = round(total - ded, 2)
     elif kind in ("ceiling_area", "area"):
         if tool != "polygon":
             problems.append("Area measurements need a closed polygon.")
