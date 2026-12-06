@@ -63,3 +63,5 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
 input.cell{width:100%;border-color:transparent;background:transparent;padding:2px 4px}input.cell:hover,input.cell:focus{border-color:var(--line);background:#fff}
 .empty{padding:30px;text-align:center;color:var(--muted)}
 .steps td{padding:4px 6px}.steps tr.total td{font-weight:700;border-top:2px solid var(--ink)}
+.savebar{position:sticky;bottom:0;background:#fff;border-top:2px solid var(--red);padding:10px 14px;display:flex;gap:12px;align-items:center;z-index:5;box-shadow:0 -4px 12px rgba(0,0,0,.06)}
+.notice.info{}

@@ -12,7 +12,7 @@ import math
 import re
 from decimal import ROUND_HALF_UP, Decimal
 
-from . import db, pricebook
+from . import db, pricebook, proposal
 
 D = Decimal
 CENT = D("0.01")
@@ -50,6 +50,7 @@ DEFAULT_SETTINGS = {
     ],
     "qualifications": ["Price based on documents listed and addenda received through the bid date."],
     "proposal_valid_days": 30,
+    "proposal": {},                    # per-project proposal fields and section overrides (see proposal.py)
     "company": {"name": "Xtreme Paints LLC", "tagline": "Commercial Painting Contractor", "phone": "", "email": "",
                 "license": "", "address": ""},
 }
@@ -119,6 +120,7 @@ def build_inputs(project_id: int) -> dict:
         "project": {"id": proj["id"], "name": proj["name"], "client": proj["client"], "gc": proj["gc"],
                     "address": proj["address"], "bid_date": proj["bid_date"]},
         "settings": settings,
+        "proposal": proposal.resolve(settings),
         "lines": lines,
         "pricebook": pricebook.current_items(),
         "documents": [{"filename": d["filename"], "uploaded_at": d["uploaded_at"]} for d in

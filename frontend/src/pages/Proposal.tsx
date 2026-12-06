@@ -1,9 +1,32 @@
 import React, { useEffect, useState } from "react";
 import { api, Row, money, num } from "../api";
 import { Badge, useUI } from "../components/ui";
+import { CompanySetup, ProjectProposal } from "./ProposalSetup";
 
 export default function Proposal({ pid, goTab }: { pid: number; goTab: (t: any) => void }) {
+  const [view, setView] = useState<"review" | "project" | "company">("review");
+  const nav = (
+    <div className="row" style={{ marginBottom: 10 }}>
+      {([["review", "Review & revisions"], ["project", "Proposal for this project"], ["company", "Company & default terms"]] as const).map(([k, l]) => (
+        <button key={k} className={`small ${view === k ? "on" : ""}`} onClick={() => setView(k)}>{l}</button>))}
+      <span style={{ flex: 1 }} />
+      <a className="small" href={`/api/projects/${pid}/proposal-preview.pdf`} target="_blank">Preview proposal PDF (unsaved)</a>
+    </div>
+  );
+  return (
+    <>
+      {nav}
+      {view === "review" && <ProposalReview pid={pid} goTab={goTab} setView={setView} />}
+      {view === "project" && <ProjectProposal pid={pid} onOpenCompany={() => setView("company")} />}
+      {view === "company" && <CompanySetup />}
+    </>
+  );
+}
+
+function ProposalReview({ pid, goTab, setView }: { pid: number; goTab: (t: any) => void; setView: (v: any) => void }) {
   const { ask, toast } = useUI();
+  const [check, setCheck] = useState<Row[]>([]);
+  useEffect(() => { api.get(`/projects/${pid}/proposal`).then((r) => setCheck(r.checklist)); }, [pid]);
   const [rv, setRv] = useState<Row | null>(null);
   const [revs, setRevs] = useState<Row[]>([]);
   const load = () => Promise.all([api.get(`/projects/${pid}/review`), api.get(`/projects/${pid}/revisions`)]).then(([a, b]) => { setRv(a); setRevs(b); });
@@ -77,6 +100,12 @@ export default function Proposal({ pid, goTab }: { pid: number; goTab: (t: any) 
         </Section>
       </div>
       <div>
+        {check.length > 0 && <div className="card">
+          <h3>Before you send the proposal</h3>
+          {check.map((c, i) => <div key={i} className={`notice ${c.level} small`}>{c.message}</div>)}
+          <div className="row"><button className="small" onClick={() => setView("company")}>Company & default terms</button>
+            <button className="small" onClick={() => setView("project")}>Proposal for this project</button></div>
+        </div>}
         <div className="card">
           <h3>Estimate revisions</h3>
           {!revs.length && <div className="small muted">No saved revisions. Exports are made from saved revisions so they always match a frozen set of inputs.</div>}
@@ -97,7 +126,7 @@ export default function Proposal({ pid, goTab }: { pid: number; goTab: (t: any) 
               </tr>
             ))}</tbody>
           </table>
-          <div className="small muted" style={{ marginTop: 8 }}>The customer proposal shows scope, inclusions, exclusions, alternates, allowances and the final price only – no rates, hours, markup or profit.</div>
+          <div className="small muted" style={{ marginTop: 8 }}>The customer proposal is a full commercial proposal: cover page, cover letter, pricing, scope, paint systems, inclusions, exclusions, qualifications, schedule, payment terms, warranty, insurance, extra-work rates, terms and conditions, and signature page. It never shows your costs, hours, markup or profit.</div>
         </div>
       </div>
     </div>

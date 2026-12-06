@@ -53,6 +53,7 @@ def run(client, out_dir: Path | None = None, log=print) -> dict:
     log(f"        {len(findings)} document findings before estimating:")
     for f in findings:
         log(f"          [{f['severity']}] {f['message'][:150]}")
+    summary["project_id"] = pid
     summary["pages"] = pages
     summary["findings"] = findings
 

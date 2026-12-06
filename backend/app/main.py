@@ -9,7 +9,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 
-from . import ai, analysis, db, estimate, exports, geometry, ingest, ocr, pricebook, sample_package, scope_extract, takeoff
+from . import ai, analysis, db, estimate, exports, geometry, ingest, ocr, pricebook, proposal, sample_package, scope_extract, takeoff
 from .classify import GROUP_LABELS
 
 from contextlib import asynccontextmanager
@@ -690,6 +690,90 @@ def rev_proposal(rid: int, include_questions: bool = True):
                     headers={"Content-Disposition": f'inline; filename="proposal_rev{r["number"]}.pdf"'})
 
 
+# ------------------------------------------------------------------ proposal content
+@app.get("/api/company")
+def get_company():
+    return proposal.get_company()
+
+
+@app.put("/api/company")
+def put_company(body: dict):
+    return proposal.save_company(body)
+
+
+@app.post("/api/company/logo")
+async def upload_logo(file: UploadFile = File(...)):
+    raw = await file.read()
+    if len(raw) > 8 * 1024 * 1024:
+        raise HTTPException(400, "Logo file is larger than 8 MB.")
+    try:
+        return proposal.save_logo(raw)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+
+
+@app.delete("/api/company/logo")
+def delete_logo():
+    return proposal.clear_logo()
+
+
+@app.get("/api/company/logo/{name}")
+def logo_file(name: str):
+    p = proposal.logo_path(name)
+    if not p:
+        raise HTTPException(404, "No logo")
+    return FileResponse(p, media_type="image/png")
+
+
+@app.get("/api/proposal-template")
+def get_template():
+    return {"template": proposal.get_template(), "defaults": proposal.DEFAULT_TEMPLATE}
+
+
+@app.put("/api/proposal-template")
+def put_template(body: dict):
+    try:
+        return proposal.save_template(body)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+
+
+@app.post("/api/proposal-template/reset")
+def reset_template():
+    return proposal.reset_template()
+
+
+@app.get("/api/projects/{pid}/proposal")
+def get_project_proposal(pid: int):
+    _404(db.get("projects", pid))
+    s = estimate.get_settings(pid)
+    r = proposal.resolve(s)
+    return {"project": proposal.get_project(s), "resolved": r, "template": proposal.get_template(),
+            "checklist": proposal.checklist(r, s)}
+
+
+@app.put("/api/projects/{pid}/proposal")
+def put_project_proposal(pid: int, body: dict):
+    _404(db.get("projects", pid))
+    try:
+        estimate.save_settings(pid, {"proposal": proposal.clean_project(body)})
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    return get_project_proposal(pid)
+
+
+@app.get("/api/projects/{pid}/proposal-preview.pdf")
+def proposal_preview(pid: int):
+    """Unsaved preview from the live estimate, watermarked. Sent proposals come from saved revisions."""
+    _404(db.get("projects", pid))
+    inputs = estimate.build_inputs(pid)
+    qs = [{"question": q["question"], "reference": q["reference"]} for q in
+          db.q("SELECT * FROM questions WHERE project_id=? AND status='open' ORDER BY id", (pid,))]
+    rev = {"number": 0, "created_at": db.now_iso(), "inputs": inputs, "results": estimate.compute(inputs)}
+    return Response(exports.proposal_pdf(rev, qs, preview=True), media_type="application/pdf",
+                    headers={"Content-Disposition": 'inline; filename="proposal_preview.pdf"'})
+
+
 # ------------------------------------------------------------------ frontend (production build)
 DIST = Path(os.environ.get("XP_FRONTEND_DIST", db.BASE_DIR.parent / "frontend" / "dist"))
 if DIST.exists():
@@ -697,7 +781,10 @@ if DIST.exists():
 
     @app.get("/{path:path}")
     def spa(path: str):
-        f = DIST / path
-        if path and f.is_file():
+        if path.startswith("api/") or path == "api":
+            raise HTTPException(404, "Not found")
+        root = DIST.resolve()
+        f = (DIST / path).resolve()
+        if path and f.is_file() and (f == root or root in f.parents):
             return FileResponse(f)
         return FileResponse(DIST / "index.html")

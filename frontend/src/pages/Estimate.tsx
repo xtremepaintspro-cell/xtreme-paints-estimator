@@ -194,11 +194,7 @@ export default function Estimate({ pid }: { pid: number }) {
                 <label key={k} style={{ marginBottom: 10 }}>{k[0].toUpperCase() + k.slice(1)} (one per line, printed on the proposal)
                   <textarea style={{ minHeight: 110 }} value={(s[k] || []).join("\n")} onChange={(e) => set(k, e.target.value.split("\n"))} /></label>
               ))}
-              <h4>Company (proposal header)</h4>
-              <div className="grid2" style={{ gap: 6 }}>
-                {["name", "tagline", "phone", "email", "license", "address"].map((k) => (
-                  <label key={k}>{k}<input value={s.company?.[k] || ""} onChange={(e) => set("company", { ...s.company, [k]: e.target.value })} /></label>))}
-              </div>
+              <div className="notice info small">Company details, logo, payment terms, warranty and contract terms are now set in <b>Proposal → Company & default terms</b>.</div>
             </div>
           </div>
           <div className="row" style={{ marginTop: 12 }}>
