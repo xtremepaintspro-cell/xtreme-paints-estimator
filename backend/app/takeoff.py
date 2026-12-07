@@ -359,3 +359,74 @@ def suggest_from_schedules(project_id: int) -> dict:
         db.update("measurements", m["id"], {"status": "suggested", "origin": "suggested"})
         created.append(m["id"])
     return {"created": created}
+
+
+# ------------------------------------------------------------------ whole-room and door/frame takeoff in one step
+PART_SURFACE = {"walls": "wall", "ceiling": "ceiling", "base": "trim", "doors": "door", "frames": "frame"}
+NEW_SCOPE_KEYS = ("finish_tag", "color_code", "color_name", "sheen", "product", "manufacturer", "finish_coats", "primer", "notes")
+
+
+def _scope_for(pid: int, part: dict, surface: str, room: dict) -> tuple[int, bool]:
+    """Existing scope item id, or create one from part['new'] (manual, confirmed). Returns (id, created)."""
+    sid = part.get("scope_item_id")
+    if sid:
+        si = db.get("scope_items", int(sid))
+        if not si or si["project_id"] != pid:
+            raise TakeoffError("Scope item not found in this project")
+        return si["id"], False
+    new = part.get("new") or {}
+    vals = {k: new[k] for k in NEW_SCOPE_KEYS if new.get(k) not in (None, "")}
+    vals.setdefault("finish_coats", 2)
+    label = "Added from the Takeoff tab (whole-room / door tool)"
+    sid = db.insert("scope_items", {"project_id": pid, "origin": "manual", "review_status": "confirmed", "sources": [],
+                                    "issues": [], "surface": surface, "room_number": room.get("number") or "",
+                                    "room_name": room.get("name") or "", "in_scope": 1, **vals})
+    db.insert("scope_edits", {"scope_item_id": sid, "field": "*", "old_value": "", "new_value": "created",
+                              "reason": label, "edited_at": db.now_iso()})
+    return sid, True
+
+
+def room_takeoff(pid: int, body: dict) -> dict:
+    page_id = body.get("page_id")
+    if not page_id:
+        raise TakeoffError("Pick a sheet first")
+    outline = [list(map(float, p)) for p in (body.get("outline") or [])]
+    doors = [list(map(float, p)) for p in (body.get("doors") or [])]
+    room = {"number": (body.get("room_number") or "").strip(), "name": (body.get("room_name") or "").strip()}
+    parts = {k: v for k, v in (body.get("parts") or {}).items() if k in PART_SURFACE and v and v.get("on", True)}
+    if not parts:
+        raise TakeoffError("Tick at least one item to measure (walls, ceiling, base, doors or frames).")
+    if any(k in parts for k in ("walls", "ceiling", "base")) and len(outline) < 3:
+        raise TakeoffError("Walls, ceiling and base need the room outline (at least 3 corners).")
+    if any(k in parts for k in ("doors", "frames")) and not doors:
+        raise TakeoffError("Click at least one door to count doors or frames.")
+    dw = float(body.get("door_width_ft") or 3)
+    dh = float(body.get("door_height_ft") or 7)
+    created, scope_created = [], []
+    for part, surface in PART_SURFACE.items():
+        if part not in parts:
+            continue
+        sid, new = _scope_for(pid, parts[part], surface, room)
+        if new:
+            scope_created.append(sid)
+        m = {"page_id": page_id, "scope_item_id": sid}
+        if part == "walls":
+            m.update(tool="polygon", points=outline, measure_kind="wall_area")
+            if body.get("height_ft") not in (None, ""):
+                m.update(height_ft=float(body["height_ft"]), height_basis=body.get("height_basis") or "explicit",
+                         height_source=(body.get("height_source") or "").strip())
+            if doors and body.get("deduct_doors", True):
+                m["deductions"] = [{"label": f"Doors ({len(doors)})", "width_ft": dw, "height_ft": dh, "qty": len(doors)}]
+        elif part == "ceiling":
+            m.update(tool="polygon", points=outline, measure_kind="ceiling_area")
+        elif part == "base":
+            m.update(tool="polygon", points=outline, measure_kind="length", sf_per_unit=parts[part].get("sf_per_lf") or 0.5)
+            if doors and body.get("deduct_doors", True):
+                m["notes"] = f"Perimeter includes {len(doors)} door opening(s) of {dw:g} ft; adjust if base stops at doors."
+        else:
+            m.update(tool="count", points=doors, measure_kind="count")
+            if part == "doors":
+                m["sf_per_unit"] = round(dw * dh, 2)
+        created.append(create_measurement(pid, m)["id"])
+    return {"created": created, "scope_created": scope_created,
+            "measurements": [db.get("measurements", i) for i in created]}

@@ -90,3 +90,40 @@ def test_point_edit_sets_approved_measurement_back_to_draft(client, walkthrough)
     r = client.patch(f"/api/measurements/{m['id']}", json={"points": m["points"]}).json()
     assert r["quantity"] == pytest.approx(m["quantity"])
     assert client.post(f"/api/measurements/{m['id']}/approve", json={"duplicate_ok_reason": m["duplicate_ok_reason"] or None}).status_code == 200
+
+
+def test_whole_room_and_doors_in_one_step(client, walkthrough):
+    pid = walkthrough["project_id"]
+    page = next(p for p in walkthrough["pages"] if p["sheet_number"] == "A-101" and not p["superseded_by"])
+    sq = [[100, 100], [190, 100], [190, 190], [100, 190]]        # 10 ft x 10 ft at 1/8" (9 pt per ft)
+    r = client.post(f"/api/projects/{pid}/room-takeoff", json={
+        "page_id": page["id"], "outline": sq, "doors": [[100, 150], [190, 150]], "room_number": "999", "room_name": "Test",
+        "height_ft": 9, "height_basis": "explicit", "height_source": "test", "door_width_ft": 3, "door_height_ft": 7,
+        "parts": {"walls": {"new": {"finish_tag": "PT-9"}}, "ceiling": {"new": {}}, "base": {"new": {}},
+                  "doors": {"new": {}}, "frames": {"new": {}}}})
+    assert r.status_code == 200, r.text
+    out = r.json()
+    assert len(out["created"]) == 5 and len(out["scope_created"]) == 5
+    by = {m["measure_kind"] + (m["label"] or ""): m for m in out["measurements"]}
+    ms = out["measurements"]
+    walls = next(m for m in ms if m["measure_kind"] == "wall_area")
+    ceil = next(m for m in ms if m["measure_kind"] == "ceiling_area")
+    base = next(m for m in ms if m["measure_kind"] == "length")
+    counts = [m for m in ms if m["measure_kind"] == "count"]
+    assert abs(walls["quantity"] - (40 * 9 - 2 * 21)) < 0.5          # perimeter x height - 2 doors
+    assert abs(ceil["quantity"] - 100) < 0.5
+    assert abs(base["length_ft"] - 40) < 0.5
+    assert [m["count"] for m in counts] == [2, 2]
+    scope = client.get(f"/api/projects/{pid}/scope").json()
+    assert any(s["room_number"] == "999" and s["finish_tag"] == "PT-9" and s["surface"] == "wall" for s in scope)
+    # door tool alone, using existing scope items
+    door_si = next(s for s in scope if s["surface"] == "door" and s["room_number"] == "999")
+    r2 = client.post(f"/api/projects/{pid}/room-takeoff", json={"page_id": page["id"], "doors": [[300, 300]],
+                                                               "parts": {"doors": {"scope_item_id": door_si["id"]}}}).json()
+    assert r2["scope_created"] == [] and r2["measurements"][0]["count"] == 1
+    bad = client.post(f"/api/projects/{pid}/room-takeoff", json={"page_id": page["id"], "parts": {"walls": {"new": {}}}})
+    assert bad.status_code == 400
+    for i in out["created"] + r2["created"]:
+        client.delete(f"/api/measurements/{i}")
+    for i in out["scope_created"]:
+        client.delete(f"/api/scope/{i}")

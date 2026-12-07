@@ -447,6 +447,13 @@ def add_measurement(pid: int, body: dict):
     return takeoff.create_measurement(pid, body)
 
 
+@app.post("/api/projects/{pid}/room-takeoff")
+def room_takeoff(pid: int, body: dict):
+    """Whole room in one step (walls, ceiling, base from one outline; doors and frames from door clicks)."""
+    _404(db.get("projects", pid))
+    return takeoff.room_takeoff(pid, body)
+
+
 @app.patch("/api/measurements/{mid}")
 def patch_measurement(mid: int, body: dict):
     return takeoff.update_measurement(mid, body)

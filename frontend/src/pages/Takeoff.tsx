@@ -1,8 +1,9 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { api, Row, num, ftin, scopeLabel } from "../api";
+import { api, Row, num, ftin, scopeLabel, SURFACES } from "../api";
 import { Badge, useUI } from "../components/ui";
 import PageViewer, { Pt } from "../components/PageViewer";
 import type { Jump } from "../App";
+const View3D = React.lazy(() => import("../components/View3D"));
 
 const TOOLS: [string, string, string][] = [
   ["", "Pan", "Drag to pan, wheel to zoom. Click a measurement or highlight to select it."],
@@ -13,6 +14,8 @@ const TOOLS: [string, string, string][] = [
   ["polyline", "Polyline", "Click points, double-click or Finish to end (wall runs, trim)"],
   ["polygon", "Polygon", "Click corners, double-click or Finish to close (rooms, ceilings, elevations)"],
   ["count", "Count", "Click each item, then Finish (doors, frames)"],
+  ["room", "Whole room", "Click each room corner, then Finish. Then click each door in the room (optional) and Finish again: walls, ceiling, base, doors and frames in one step"],
+  ["doors", "Doors & frames", "Click each door, then Finish: counts doors and their frames together"],
   ["hl-rect", "Highlight box", "Two clicks: colored box with a label (notes only, not priced)"],
   ["hl-poly", "Highlight area", "Click corners, double-click or Finish: colored area with a label (notes only)"],
 ];
@@ -76,13 +79,16 @@ export default function Takeoff({ pid, onJump }: { pid: number; onJump: Jump }) 
   const dragIdx = useRef<number | null>(null);
   const [undo, setUndo] = useState<Undo[]>([]);
   const [totalsBy, setTotalsBy] = useState<"room" | "tag" | "surface">("room");
+  const [room, setRoom] = useState<{ mode: "room" | "doors"; outline: Pt[]; doors: Pt[]; phase: "doors" | "form" } | null>(null);
+  const [rooms, setRooms] = useState<Row[]>([]);
+  const [view3d, setView3d] = useState(false);
 
   const loadPages = () => api.get(`/projects/${pid}/pages`).then(setPages);
   const loadMeas = () => api.get(`/projects/${pid}/measurements`).then(setMeas);
   const loadMarks = () => api.get(`/projects/${pid}/markups`).then(setMarks);
   const loadPage = (id: number) => api.get(`/pages/${id}`).then(setPage);
   useEffect(() => {
-    loadPages(); loadMeas(); loadMarks(); api.get(`/projects/${pid}/scope`).then(setScope);
+    loadPages(); loadMeas(); loadMarks(); api.get(`/projects/${pid}/scope`).then(setScope); api.get(`/projects/${pid}/rooms`).then(setRooms);
   }, [pid]);
   useEffect(() => {
     if (!page && pages.length) {
@@ -95,7 +101,7 @@ export default function Takeoff({ pid, onJump }: { pid: number; onJump: Jump }) 
     if (page && !page.is_raster && snapOn) api.get(`/pages/${page.id}/vectors`).then((v) => setVectors(v.segments || []));
   }, [page?.id, snapOn]);
 
-  const reset = () => { setPts([]); setCal(null); setDraft(null); };
+  const reset = () => { setPts([]); setCal(null); setDraft(null); setRoom(null); };
   const snapPts = useMemo(() => {
     const out: Pt[] = [];
     vectors.forEach((s) => { out.push([s[0], s[1]]); out.push([s[2], s[3]]); });
@@ -125,7 +131,8 @@ export default function Takeoff({ pid, onJump }: { pid: number; onJump: Jump }) 
   };
   const doUndo = async () => {
     if (pts.length) { setPts((p) => p.slice(0, -1)); return; }
-    if (cal || draft) { reset(); return; }
+    if (room?.phase === "doors" && room.doors.length) { setRoom({ ...room, doors: room.doors.slice(0, -1) }); return; }
+    if (cal || draft || room) { reset(); return; }
     const last = undo[undo.length - 1];
     if (!last) return toast("Nothing to undo");
     setUndo((u) => u.slice(0, -1));
@@ -186,6 +193,25 @@ export default function Takeoff({ pid, onJump }: { pid: number; onJump: Jump }) 
       ...(c.check_p1 ? { check_p1: c.check_p1, check_p2: c.check_p2, check_known_ft: c.check_known_ft } : {}),
     }));
   };
+  const createRoom = async (body: Row) => {
+    const r = await call(() => api.post(`/projects/${pid}/room-takeoff`, { page_id: page!.id, ...body }), undefined);
+    if (!r) return;
+    toast(`${r.created.length} measurement${r.created.length === 1 ? "" : "s"} created – review and approve each one`);
+    pushUndo(room?.mode === "doors" ? "doors & frames" : "whole room", async () => {
+      for (const i of r.created) await api.del(`/measurements/${i}`);
+      for (const i of r.scope_created) await api.del(`/scope/${i}`);
+    });
+    setRoom(null); setSelId(r.created[0] ?? null); setSelMark(null);
+  };
+  const createWithScope = async (body: Row, ns?: Row) => {
+    if (!ns) return createMeasurement(body);
+    const si = await call(() => api.post(`/projects/${pid}/scope`, { ...ns, finish_coats: ns.finish_coats === "" ? null : ns.finish_coats, reason: "Added from the Takeoff tab" }));
+    if (!si) return null;
+    const m = await call(() => api.post(`/projects/${pid}/measurements`, { ...body, scope_item_id: si.id }));
+    if (m) { pushUndo("new measurement", async () => { await api.del(`/measurements/${m.id}`); await api.del(`/scope/${si.id}`); }); setSelId(m.id); }
+    else await api.del(`/scope/${si.id}`).catch(() => null);
+    return m;
+  };
   const createdBatch = (label: string, ids: number[]) => ids.length && pushUndo(label, () => Promise.all(ids.map((i) => api.del(`/measurements/${i}`))));
   const createMarkup = async (kind: string, points: Pt[]) => {
     const v = await ask({ title: "Highlight", message: <div className="small">Highlights are notes on the drawing. They never change quantities or price.</div>,
@@ -228,6 +254,8 @@ export default function Takeoff({ pid, onJump }: { pid: number; onJump: Jump }) 
       return;
     }
     if (tool === "edit" || !tool) return;
+    if (tool === "room" && room?.phase === "doors") { setRoom({ ...room, doors: [...room.doors, p] }); return; }
+    if ((tool === "room" || tool === "doors") && room?.phase === "form") return;
     const n = [...pts, p];
     if (tool === "line" && n.length === 2) { setDraft({ tool, points: n }); setPts([]); return; }
     setPts(n);
@@ -235,6 +263,19 @@ export default function Takeoff({ pid, onJump }: { pid: number; onJump: Jump }) 
   const finish = () => {
     const clean = pts.filter((p, i) => i === 0 || dist(p, pts[i - 1]) > 0.5);
     if (tool === "hl-poly") { if (clean.length >= 3) { setPts([]); createMarkup("polygon", clean); } return; }
+    if (tool === "room") {
+      if (room?.phase === "doors") { setRoom({ ...room, phase: "form" }); return; }
+      if (room) return;
+      if (clean.length < 3) return toast("Click at least 3 room corners first", true);
+      setRoom({ mode: "room", outline: clean, doors: [], phase: "doors" }); setPts([]);
+      toast("Outline done. Now click each door in this room, then Finish – or Finish now if there are none.");
+      return;
+    }
+    if (tool === "doors") {
+      if (!clean.length || room) return;
+      setRoom({ mode: "doors", outline: [], doors: clean, phase: "form" }); setPts([]);
+      return;
+    }
     const need = tool === "polygon" ? 3 : tool === "count" ? 1 : 2;
     if (clean.length < need) return;
     setDraft({ tool, points: clean }); setPts([]);
@@ -316,7 +357,7 @@ export default function Takeoff({ pid, onJump }: { pid: number; onJump: Jump }) 
   const listed = pages.filter((p) => showAll || (!p.superseded_by && !p.duplicate_of && ((p.doc_types || []).some((t: string) =>
     ["floor_plans", "exterior_elevations", "reflected_ceiling_plans", "details"].includes(t)) || p.is_raster)));
   const qtyText = (m: Row) => `${[m.room_number, m.finish_tag].filter(Boolean).join(" ")}${m.room_number || m.finish_tag ? " · " : ""}${m.quantity != null ? `${num(m.quantity, 0)} ${m.unit}` : "?"}`;
-  const drawing = pts.length > 0 || !!cal || !!draft;
+  const drawing = pts.length > 0 || !!cal || !!draft || !!room;
 
   return (
     <div className="takeoff" style={{ gridTemplateColumns: sheetView === "thumbs" ? "250px 1fr 370px" : "220px 1fr 370px" }}>
@@ -378,11 +419,14 @@ export default function Takeoff({ pid, onJump }: { pid: number; onJump: Jump }) 
               {TOOLS.map(([k, l, h]) => (
                 <button key={k} className={`small ${tool === k && !(k === "calibrate" && cal?.mode === "typed") ? "on" : ""}`} title={h}
                   disabled={!!page.superseded_by && k !== ""}
-                  onClick={() => { setTool(k); setPts([]); setDraft(null); setCal(k === "calibrate" ? { mode: "pick" } : null); setVtx(null); }}>{l}</button>
+                  onClick={() => { setTool(k); setPts([]); setDraft(null); setRoom(null); setCal(k === "calibrate" ? { mode: "pick" } : null); setVtx(null); if (k) setView3d(false); }}>{l}</button>
               ))}
               <button className={`small ${cal?.mode === "typed" ? "on" : ""}`} disabled={!!page.superseded_by} title="Type the drawing scale, e.g. 1/8&quot; = 1'-0&quot;"
                 onClick={() => { setTool("calibrate"); setPts([]); setDraft(null); setCal({ mode: "typed" }); }}>Type scale</button>
-              {["polyline", "polygon", "count", "hl-poly"].includes(tool) && <button className="small primary" onClick={finish}>Finish ({pts.length})</button>}
+              {["polyline", "polygon", "count", "hl-poly", "room", "doors"].includes(tool) && room?.phase !== "form" && <button className="small primary" onClick={finish}>
+                {room?.phase === "doors" ? `Finish doors (${room.doors.length})` : `Finish (${pts.length})`}</button>}
+              <span style={{ flex: 1 }} />
+              <button className={`small ${view3d ? "on" : ""}`} onClick={() => setView3d(!view3d)} title="See this sheet's measured walls, ceilings and doors in 3D">{view3d ? "Back to 2D" : "3D view"}</button>
               <button className="small" onClick={doUndo} disabled={!drawing && !undo.length}
                 title={pts.length ? "Remove last point" : undo.length ? `Undo: ${undo[undo.length - 1].label} (Ctrl+Z)` : "Nothing to undo"}>↶ Undo{!drawing && undo.length ? ` ${undo[undo.length - 1].label}` : ""}</button>
               {drawing && <button className="small" onClick={reset}>Cancel (Esc)</button>}
@@ -407,10 +451,12 @@ export default function Takeoff({ pid, onJump }: { pid: number; onJump: Jump }) 
             </div>
             {page.superseded_by && <div className="notice warning">This sheet is superseded by a later revision – measuring is blocked. Pick the current sheet.</div>}
             {page.is_raster ? <div className="notice info small">Scanned sheet: no vector linework. Calibrate with two dimensions (ideally perpendicular) to detect distortion, then trace manually.</div> : null}
+            {view3d ? <React.Suspense fallback={<div className="viewer empty">Loading 3D…</div>}>
+              <View3D page={page} meas={pageMeas} marks={pageMarks} /></React.Suspense> :
             <PageViewer page={page} tool={tool || undefined} onPoint={onPoint} snap={snap}
               onDragStart={onDragStart} onDragMove={onDragMove} onDragEnd={onDragEnd}
-              onDouble={() => ["polyline", "polygon", "hl-poly"].includes(tool) && finish()}
-              status={tool ? TOOLS.find((t) => t[0] === tool)?.[2] : undefined}>
+              onDouble={() => (["polyline", "polygon", "hl-poly"].includes(tool) || (tool === "room" && !room)) && finish()}
+              status={room?.phase === "doors" ? "Click each door in this room, then Finish (Enter). Finish with no doors to skip." : tool ? TOOLS.find((t) => t[0] === tool)?.[2] : undefined}>
               {(s) => (
                 <>
                   {pageMarks.map((k) => {
@@ -464,12 +510,16 @@ export default function Takeoff({ pid, onJump }: { pid: number; onJump: Jump }) 
                   )}
                   {cal?.p2 && <line x1={cal.p1![0]} y1={cal.p1![1]} x2={cal.p2[0]} y2={cal.p2[1]} stroke="#c8102e" strokeWidth={3 / s} />}
                   {cal?.c2 && <line x1={cal.c1![0]} y1={cal.c1![1]} x2={cal.c2[0]} y2={cal.c2[1]} stroke="#c8102e" strokeWidth={2 / s} strokeDasharray={`${5 / s}`} />}
+                  {room && room.outline.length > 0 && <polygon points={ptsStr(room.outline)} fill="rgba(200,16,46,.12)" stroke="#c8102e" strokeWidth={3 / s} strokeDasharray={`${8 / s} ${4 / s}`} />}
+                  {room && room.doors.map((q, i) => (
+                    <g key={`d${i}`}><rect x={q[0] - 7 / s} y={q[1] - 7 / s} width={14 / s} height={14 / s} rx={2 / s} fill="#e08a00" stroke="#fff" strokeWidth={1.5 / s} />
+                      <text x={q[0]} y={q[1] + 3.5 / s} fontSize={9 / s} fontWeight={700} textAnchor="middle" fill="#fff">D</text></g>))}
                   {draft && (draft.tool === "count"
                     ? draft.points.map((q, i) => <circle key={i} cx={q[0]} cy={q[1]} r={6 / s} fill="#c8102e" />)
                     : React.createElement(draft.tool === "polygon" ? "polygon" : "polyline", { points: ptsStr(draft.points), fill: draft.tool === "polygon" ? "rgba(200,16,46,.15)" : "none", stroke: "#c8102e", strokeWidth: 3 / s }))}
                 </>
               )}
-            </PageViewer>
+            </PageViewer>}
           </>
         )}
       </div>
@@ -481,10 +531,14 @@ export default function Takeoff({ pid, onJump }: { pid: number; onJump: Jump }) 
         {cal && !(cal.mode === "typed" || cal.p2) && <div className="card small" style={{ borderColor: "#c8102e" }}>
           <b>Calibrate:</b> click both ends of a printed dimension. Or use <b>Type scale</b> if you know the drawing scale.
           {region ? " The viewport box you drew will get its own scale." : " Draw a Viewport first if this sheet has views at different scales."}</div>}
-        {draft && page && <NewMeasurement draft={draft} scope={inScope} onCancel={() => setDraft(null)} onCreate={async (body) => {
-          const m = await createMeasurement({ page_id: page.id, tool: draft.tool, points: draft.points, ...body });
+        {draft && page && <NewMeasurement draft={draft} scope={inScope} onCancel={() => setDraft(null)} onCreate={async (body, ns) => {
+          const m = await createWithScope({ page_id: page.id, tool: draft.tool, points: draft.points, ...body }, ns);
           if (m) setDraft(null);
         }} />}
+        {room?.phase === "doors" && <div className="card small" style={{ borderColor: "#c8102e" }}>
+          <b>Room outline done.</b> Click each door in this room on the drawing ({room.doors.length} so far), then press <b>Finish doors</b>. No doors? Just press Finish.</div>}
+        {room?.phase === "form" && page && <RoomForm key={`${room.mode}${room.doors.length}${room.outline.length}`} mode={room.mode} outline={room.outline} doors={room.doors}
+          scope={inScope} rooms={rooms} onCreate={createRoom} onCancel={() => setRoom(null)} />}
         {mark && <MarkupPanel k={mark} onSave={(b) => patchMarkup(mark, b)} onDelete={() => deleteMarkup(mark)} onClose={() => setSelMark(null)} />}
         {sel && <MeasurementPanel key={`${sel.id}-${sel.status}-${(sel.points || []).length}`} m={sel} scope={scope} onJump={onJump}
           onSave={(body) => patchMeasurement(sel, body)}
@@ -649,20 +703,148 @@ function CalibrationForm({ page, cal, region, onSave, onDone }: {
   );
 }
 
-function NewMeasurement({ draft, scope, onCreate, onCancel }: { draft: { tool: string; points: Pt[] }; scope: Row[]; onCreate: (b: Row) => void; onCancel: () => void }) {
+const SURF_FOR_TOOL: Record<string, string> = { polygon: "wall", polyline: "wall", line: "trim", count: "door" };
+
+// Inline form to add a scope item without leaving the Takeoff tab (projects whose schedules could not be read).
+export function NewScopeFields({ v, set, surface = true }: { v: Row; set: (k: string, x: any) => void; surface?: boolean }) {
+  return (
+    <div className="grid2" style={{ gap: 6 }}>
+      {surface && <label>Surface<select value={v.surface} onChange={(e) => set("surface", e.target.value)}>
+        {SURFACES.map((x) => <option key={x} value={x}>{x.replace("_", " ")}</option>)}</select></label>}
+      {surface && <label>Room no.<input value={v.room_number || ""} onChange={(e) => set("room_number", e.target.value)} placeholder="101" /></label>}
+      {surface && <label>Room name<input value={v.room_name || ""} onChange={(e) => set("room_name", e.target.value)} placeholder="Lobby" /></label>}
+      <label>Finish tag<input value={v.finish_tag || ""} onChange={(e) => set("finish_tag", e.target.value)} placeholder="PT-1" /></label>
+      <label>Color<input value={v.color_code || ""} onChange={(e) => set("color_code", e.target.value)} placeholder="SW 7006" /></label>
+      <label>Sheen<input value={v.sheen || ""} onChange={(e) => set("sheen", e.target.value)} placeholder="Eggshell" /></label>
+      <label>Finish coats<input type="number" value={v.finish_coats ?? 2} onChange={(e) => set("finish_coats", e.target.value === "" ? "" : Number(e.target.value))} /></label>
+    </div>
+  );
+}
+
+function NewMeasurement({ draft, scope, onCreate, onCancel }: {
+  draft: { tool: string; points: Pt[] }; scope: Row[]; onCreate: (b: Row, newScope?: Row) => void; onCancel: () => void;
+}) {
   const [sid, setSid] = useState("");
   const [kind, setKind] = useState("");
+  const [adding, setAdding] = useState(scope.length === 0);
+  const [ns, setNs] = useState<Row>({ surface: SURF_FOR_TOOL[draft.tool] || "wall", finish_coats: 2 });
   const si = scope.find((s) => String(s.id) === sid);
+  const ok = adding ? !!ns.surface : !!sid;
   return (
     <div className="card" style={{ borderColor: "#c8102e" }}>
       <h3>New {draft.tool} ({draft.points.length} points)</h3>
-      <label>Scope item<select value={sid} onChange={(e) => setSid(e.target.value)}>
-        <option value="">– choose –</option>{scope.map((s) => <option key={s.id} value={s.id}>{scopeLabel(s)}</option>)}</select></label>
+      {scope.length === 0 && <div className="notice info small">No paint scope yet for this project (no finish schedule was read). Describe what you are measuring below – it is added to the Paint Scope tab too.</div>}
+      {!adding ? (
+        <>
+          <label>Scope item<select value={sid} onChange={(e) => e.target.value === "__new" ? setAdding(true) : setSid(e.target.value)}>
+            <option value="">– choose –</option>{scope.map((s) => <option key={s.id} value={s.id}>{scopeLabel(s)}</option>)}
+            <option value="__new">+ New scope item…</option></select></label>
+          <button className="link small" onClick={() => setAdding(true)}>+ Not in the list? Add a new scope item</button>
+        </>
+      ) : (
+        <>
+          <NewScopeFields v={ns} set={(k, x) => setNs({ ...ns, [k]: x })} />
+          {scope.length > 0 && <button className="link small" onClick={() => setAdding(false)}>← pick an existing scope item</button>}
+        </>
+      )}
       <label style={{ marginTop: 6 }}>Measure as<select value={kind} onChange={(e) => setKind(e.target.value)}>
-        <option value="">default for {si?.surface || "surface"}</option>{KINDS.map((k) => <option key={k}>{k}</option>)}</select></label>
-      <div className="small muted" style={{ margin: "6px 0" }}>Walls: trace the wall run (polyline) or the room outline (polygon perimeter); height comes from the room's verified height. You can set a different height per wall segment after creating it.</div>
+        <option value="">default for {(adding ? ns.surface : si?.surface) || "surface"}</option>{KINDS.map((k) => <option key={k}>{k}</option>)}</select></label>
+      <div className="small muted" style={{ margin: "6px 0" }}>Walls: trace the wall run (polyline) or the room outline (polygon perimeter). Tip: the <b>Whole room</b> tool measures walls, ceiling, base, doors and frames in one go.</div>
       <div className="row">
-        <button className="primary" disabled={!sid} onClick={() => onCreate({ scope_item_id: Number(sid), ...(kind ? { measure_kind: kind } : {}) })}>Create</button>
+        <button className="primary" disabled={!ok} onClick={() => onCreate(kind ? { measure_kind: kind } : {}, adding ? ns : undefined)}
+          {...(!adding ? {} : {})}>Create</button>
+        {!ok && <span className="small warn">{adding ? "Pick a surface" : "Choose a scope item"}</span>}
+        <button onClick={onCancel}>Discard</button>
+      </div>
+    </div>
+  );
+}
+
+const PARTS: [string, string, string][] = [["walls", "Walls", "wall"], ["ceiling", "Ceiling", "ceiling"], ["base", "Base / trim (LF)", "trim"],
+  ["doors", "Doors", "door"], ["frames", "Door frames", "frame"]];
+
+function RoomForm({ mode, outline, doors, scope, rooms, onCreate, onCancel }: {
+  mode: "room" | "doors"; outline: Pt[]; doors: Pt[]; scope: Row[]; rooms: Row[];
+  onCreate: (b: Row) => Promise<void>; onCancel: () => void;
+}) {
+  const [num, setNum] = useState("");
+  const [name, setName] = useState("");
+  const [h, setH] = useState<Row>({ ft: "", basis: "explicit", source: "" });
+  const [door, setDoor] = useState({ w: 3, h: 7 });
+  const [deduct, setDeduct] = useState(true);
+  const avail = (k: string) => mode === "doors" ? ["doors", "frames"].includes(k) : (["doors", "frames"].includes(k) ? doors.length > 0 : true);
+  const [parts, setParts] = useState<Row>(() => Object.fromEntries(PARTS.map(([k]) => [k, { on: avail(k) && k !== "base", scope_item_id: "", new: { finish_coats: 2 } }])));
+  const busy = useRef(false);
+  const room = rooms.find((r) => r.number === num);
+  useEffect(() => {
+    if (room) {
+      if (!name) setName(room.name || "");
+      if (room.ceiling_height_ft != null && h.ft === "") setH({ ft: room.ceiling_height_ft, basis: room.height_basis || "explicit", source: room.height_source || "" });
+    }
+    // preselect matching scope items for this room
+    setParts((ps: Row) => Object.fromEntries(Object.entries(ps).map(([k, v]: [string, any]) => {
+      const surf = PARTS.find((x) => x[0] === k)![2];
+      const match = scope.filter((s) => s.surface === surf && (mode === "doors" || !num || s.room_number === num));
+      return [k, { ...v, scope_item_id: v.scope_item_id && match.some((s) => String(s.id) === v.scope_item_id) ? v.scope_item_id : (match[0] ? String(match[0].id) : "") }];
+    })));
+  }, [num]);
+  const setP = (k: string, x: Row) => setParts({ ...parts, [k]: { ...parts[k], ...x } });
+  const nums = [...new Set([...rooms.map((r) => r.number), ...scope.map((s) => s.room_number).filter(Boolean)])].sort();
+  const create = async () => {
+    if (busy.current) return;
+    busy.current = true;
+    const ps = Object.fromEntries(Object.entries(parts).filter(([k, v]: [string, any]) => v.on && avail(k)).map(([k, v]: [string, any]) =>
+      [k, v.scope_item_id ? { scope_item_id: Number(v.scope_item_id) } : { new: v.new }]));
+    await onCreate({ outline, doors, room_number: num, room_name: name, parts: ps, height_ft: h.ft === "" ? null : Number(h.ft),
+      height_basis: h.basis, height_source: h.source, door_width_ft: door.w, door_height_ft: door.h, deduct_doors: deduct });
+    busy.current = false;
+  };
+  return (
+    <div className="card" style={{ borderColor: "#c8102e" }}>
+      <h3>{mode === "room" ? "Whole room" : "Doors & frames"} <span className="muted small">{mode === "room" ? `${outline.length} corners · ` : ""}{doors.length} door{doors.length === 1 ? "" : "s"}</span></h3>
+      <div className="grid2" style={{ gap: 6 }}>
+        <label>Room no.<input list="xp-rooms" value={num} onChange={(e) => setNum(e.target.value)} placeholder={mode === "doors" ? "optional" : "101"} /></label>
+        <datalist id="xp-rooms">{nums.map((n) => <option key={n} value={n} />)}</datalist>
+        <label>Room name<input value={name} onChange={(e) => setName(e.target.value)} placeholder="Lobby" /></label>
+      </div>
+      {mode === "room" && (
+        <div className="grid2" style={{ gap: 6, marginTop: 6 }}>
+          <label>Wall height (ft)<input type="number" step="any" value={h.ft} onChange={(e) => setH({ ...h, ft: e.target.value })} placeholder="e.g. 9" /></label>
+          <label>Height basis<select value={h.basis} onChange={(e) => setH({ ...h, basis: e.target.value })}>
+            <option value="explicit">from the documents</option><option value="allowance">my allowance</option></select></label>
+          <label style={{ gridColumn: "span 2" }}>Height source / reason<input value={h.source} onChange={(e) => setH({ ...h, source: e.target.value })} placeholder="A-601 finish schedule: CLG 9'-0&quot;" /></label>
+        </div>
+      )}
+      <h4>Measure</h4>
+      {PARTS.filter(([k]) => avail(k)).map(([k, label, surf]) => {
+        const v = parts[k];
+        const opts = scope.filter((s) => s.surface === surf);
+        return (
+          <div key={k} style={{ borderBottom: "1px solid #eee", padding: "5px 0" }}>
+            <label style={{ flexDirection: "row", alignItems: "center", gap: 6, fontWeight: 600 }}>
+              <input type="checkbox" checked={v.on} onChange={(e) => setP(k, { on: e.target.checked })} /> {label}
+              <span className="muted small" style={{ fontWeight: 400 }}>{k === "walls" ? "perimeter × height − doors" : k === "ceiling" ? "outline area" : k === "base" ? "perimeter" : `${doors.length} EA`}</span></label>
+            {v.on && (
+              <div style={{ paddingLeft: 22, marginTop: 4 }}>
+                <select className="small" style={{ width: "100%" }} value={v.scope_item_id} onChange={(e) => setP(k, { scope_item_id: e.target.value })}>
+                  <option value="">+ new scope item (describe below)</option>
+                  {opts.map((s) => <option key={s.id} value={s.id}>{scopeLabel(s)}</option>)}</select>
+                {!v.scope_item_id && <div style={{ marginTop: 4 }}><NewScopeFields surface={false} v={v.new} set={(x, y) => setP(k, { new: { ...v.new, [x]: y } })} /></div>}
+              </div>
+            )}
+          </div>
+        );
+      })}
+      {doors.length > 0 && (
+        <div className="row small" style={{ marginTop: 6, gap: 6 }}>
+          Door size <input type="number" style={{ width: 50 }} value={door.w} onChange={(e) => setDoor({ ...door, w: Number(e.target.value) })} /> ×
+          <input type="number" style={{ width: 50 }} value={door.h} onChange={(e) => setDoor({ ...door, h: Number(e.target.value) })} /> ft
+          {mode === "room" && <label style={{ flexDirection: "row", alignItems: "center", gap: 4 }}><input type="checkbox" checked={deduct} onChange={(e) => setDeduct(e.target.checked)} /> deduct from walls</label>}
+        </div>
+      )}
+      <div className="small muted" style={{ margin: "6px 0" }}>Creates one draft measurement per ticked item. Review and approve each one as usual.</div>
+      <div className="row">
+        <button className="primary" onClick={create} disabled={!Object.entries(parts).some(([k, v]: [string, any]) => v.on && avail(k))}>Create measurements</button>
         <button onClick={onCancel}>Discard</button>
       </div>
     </div>
