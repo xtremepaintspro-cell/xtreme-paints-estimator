@@ -1,0 +1,128 @@
+{
+ "title": "Painting & Coatings Proposal",
+ "governing_state": "",
+ "cover_letter": "Dear {attention_or_team},\n\nThank you for the opportunity to bid the painting and coatings work for {project}. {company} is pleased to submit this proposal for a base bid of {base_bid}, based on the documents listed in this proposal.\n\nThe following pages describe our scope of work by area, the paint systems and colors we have carried, alternates, inclusions, exclusions and the qualifications our price is based on, together with our payment terms, warranty and contract terms.\n\nThis proposal is valid for {valid_days} days, through {valid_until}. Please contact us with any questions or to schedule a scope review. We look forward to working with you.",
+ "scope_summary": "Furnish labor, supervision, equipment and (unless noted otherwise) materials to prepare and paint the surfaces listed in the Scope of Work below, in accordance with the documents listed, the paint manufacturer's written instructions and the qualifications of this proposal. Only the surfaces and areas listed are included.",
+ "schedule": [
+  "Pricing assumes work during normal working hours, Monday through Friday, in continuous and uninterrupted work areas, performed in a reasonable sequence agreed with the General Contractor.",
+  "We require at least ten (10) working days' notice before mobilization.",
+  "Work areas must be enclosed, clean, dry, lit, and within the paint manufacturer's temperature and humidity limits before we start.",
+  "Out-of-sequence work, phasing beyond that shown in the documents, or additional mobilizations requested by others are extra work."
+ ],
+ "payment_terms": [
+  "Progress billing monthly, based on the percentage of work completed and materials stored, against a schedule of values submitted with our first invoice.",
+  "Payment is due within thirty (30) days of invoice date.",
+  "Retainage, if any, shall not exceed five percent (5%) and shall be released within thirty (30) days after completion of our work.",
+  "Approved change orders are billed in full with the next progress invoice.",
+  "Past-due balances accrue interest at 1.5% per month or the maximum rate allowed by law, whichever is less."
+ ],
+ "warranty": "{company} warrants its workmanship for one (1) year from substantial completion of our work. During that period we will repair, at no charge, peeling, blistering or other coating failures caused by defective workmanship. This warranty does not cover damage by others, abuse, normal wear, structural or substrate movement, moisture or water intrusion, failure of the substrate or of existing coatings, efflorescence, color fading or chalking, or owner- or GC-furnished materials. Manufacturer material warranties are passed through to the Owner. This warranty is in lieu of all other warranties, expressed or implied.",
+ "insurance": [
+  "{company} carries Commercial General Liability, Automobile Liability and Workers' Compensation insurance. Certificates of insurance are available on request.",
+  "Additional insured status can be provided on our insurer's standard endorsement forms. Special coverages, higher limits, waivers or project-specific policies are extra cost unless stated.",
+  "Performance and payment bonds are not included. If bonds are required, add the bond premium to the contract amount."
+ ],
+ "unit_prices": [],
+ "tm_rates": [
+  {
+   "description": "Painter, regular time",
+   "unit": "hour",
+   "rate": null
+  },
+  {
+   "description": "Painter, overtime / weekends",
+   "unit": "hour",
+   "rate": null
+  },
+  {
+   "description": "Foreman / supervisor",
+   "unit": "hour",
+   "rate": null
+  },
+  {
+   "description": "Materials and sundries",
+   "unit": "",
+   "rate_text": "Cost plus 15%"
+  },
+  {
+   "description": "Equipment and lifts",
+   "unit": "",
+   "rate_text": "Cost plus 15%"
+  }
+ ],
+ "terms": [
+  {
+   "title": "Acceptance",
+   "text": "This proposal becomes an agreement when signed by both parties, or when {company} is directed to begin the work. If a subcontract or purchase order is issued, this proposal, including its scope, exclusions, qualifications and these terms, is incorporated into it by reference."
+  },
+  {
+   "title": "Price validity",
+   "text": "Prices are valid for {valid_days} days from the proposal date. If the work starts more than six (6) months after the bid date, or material prices rise by more than five percent (5%) before installation, the contract amount will be adjusted for the documented increase."
+  },
+  {
+   "title": "Changes and extra work",
+   "text": "No extra work will be performed without a written change order or written direction from an authorized representative. Extra work is priced by agreed lump sum or at the time and material rates in this proposal. Deleted work is credited at our cost for that work."
+  },
+  {
+   "title": "Surface conditions",
+   "text": "Surfaces will be accepted for painting as delivered by other trades. Patching, taping, caulking or repair beyond minor filling of nail holes and hairline cracks is by others. {company} is not responsible for coating failure caused by defective, wet or incompatible substrates or existing coatings. Moisture testing, if required, is by others."
+  },
+  {
+   "title": "Site access and services",
+   "text": "The General Contractor will provide access to work areas, a secure storage area for materials, temporary power, water, lighting, heating/ventilation, sanitary facilities and a debris container. Lifts require suitable, cleared and level surfaces."
+  },
+  {
+   "title": "Schedule and delays",
+   "text": "{company} is not liable for delays caused by others or by events beyond its control, including weather, material shortages, labor disputes and acts of authorities. Acceleration, overtime or resequencing requested by others will be paid as extra work."
+  },
+  {
+   "title": "Colors and samples",
+   "text": "Color selections are required before mobilization. One (1) drawdown or sample per color is included. Color changes after work has started, accent colors and deep-base colors requiring additional coats are extra work."
+  },
+  {
+   "title": "Materials furnished by others",
+   "text": "When paint or primer is furnished by others, {company} is not responsible for its quality, quantity, coverage, color or delivery, and delays caused by it are extra."
+  },
+  {
+   "title": "Protection and damage by others",
+   "text": "Once an area is painted, protection of the finished work is by others. Repair of damage caused by other trades or occupants is extra work."
+  },
+  {
+   "title": "Touch-up and punch list",
+   "text": "One (1) punch-list and touch-up trip at substantial completion is included. Additional trips, and touch-up of damage by others, are extra work."
+  },
+  {
+   "title": "Hazardous materials",
+   "text": "Testing, handling, abatement or disposal of lead, asbestos, mold, PCBs or other hazardous materials is excluded. If such materials are encountered, {company} may stop work in the affected area until the condition is resolved by others, with an extension of time."
+  },
+  {
+   "title": "Backcharges",
+   "text": "No backcharge will be accepted unless {company} receives written notice and a reasonable opportunity (not less than 48 hours) to correct the condition."
+  },
+  {
+   "title": "Payment and right to stop work",
+   "text": "Payment is not conditioned on the Owner's payment to the General Contractor except as allowed by law. If an undisputed amount is unpaid for more than fifteen (15) days past due, {company} may stop work after seven (7) days' written notice, with costs of demobilization and remobilization added to the contract. {company} reserves all lien and payment bond rights."
+  },
+  {
+   "title": "Indemnity",
+   "text": "Each party indemnifies the other to the extent of its own negligence or that of persons for whom it is responsible, and only to the extent permitted by law."
+  },
+  {
+   "title": "Limitation of liability",
+   "text": "Neither party is liable to the other for indirect, incidental or consequential damages, including loss of use or lost profits. {company}'s total liability is limited to the amount of this contract."
+  },
+  {
+   "title": "Safety",
+   "text": "{company} will follow applicable OSHA regulations and the General Contractor's site safety plan, provided to us before mobilization."
+  },
+  {
+   "title": "Disputes and governing law",
+   "text": "The parties will first try to resolve disputes by good-faith negotiation and then by mediation. This agreement is governed by the laws of {state}. The prevailing party in any proceeding is entitled to reasonable attorneys' fees and costs."
+  },
+  {
+   "title": "Entire agreement",
+   "text": "This proposal, including all sections and these terms, is the entire agreement between the parties for this work and may be changed only in writing signed by both parties."
+  }
+ ],
+ "acceptance_text": "The undersigned accepts this proposal, including the scope of work, exclusions, qualifications, payment terms and contract terms, and authorizes {company} to perform the work for the base bid plus any alternates selected below."
+}

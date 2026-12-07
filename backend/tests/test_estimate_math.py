@@ -36,6 +36,7 @@ def line(mid, q, alt="", key="k1", replaces=None, primer_code="PRIM", finish_cod
 
 def settings(**kw):
     s = copy.deepcopy(estimate.DEFAULT_SETTINGS)
+    s["price_method"] = "cost"
     s.update(waste_pct=10, tax_pct=10, tax_applies_to="materials", overhead_pct=10, contingency_pct=5, markup_pct=20,
              target_margin_pct=20, pricing_mode="markup", mobilization=500, travel_trips=2, travel_cost_per_trip=50,
              equipment=[{"code": "LIFT", "days": 2}], night_work=False, allowances=[], overrides=[])

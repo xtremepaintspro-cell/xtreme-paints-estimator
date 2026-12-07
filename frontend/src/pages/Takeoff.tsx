@@ -537,7 +537,7 @@ export default function Takeoff({ pid, onJump }: { pid: number; onJump: Jump }) 
         }} />}
         {room?.phase === "doors" && <div className="card small" style={{ borderColor: "#c8102e" }}>
           <b>Room outline done.</b> Click each door in this room on the drawing ({room.doors.length} so far), then press <b>Finish doors</b>. No doors? Just press Finish.</div>}
-        {room?.phase === "form" && page && <RoomForm key={`${room.mode}${room.doors.length}${room.outline.length}`} mode={room.mode} outline={room.outline} doors={room.doors}
+        {room?.phase === "form" && page && <RoomForm key={`${room.mode}${room.doors.length}${room.outline.length}`} mode={room.mode} outline={room.outline} doors={room.doors} page={page}
           scope={inScope} rooms={rooms} onCreate={createRoom} onCancel={() => setRoom(null)} />}
         {mark && <MarkupPanel k={mark} onSave={(b) => patchMarkup(mark, b)} onDelete={() => deleteMarkup(mark)} onClose={() => setSelMark(null)} />}
         {sel && <MeasurementPanel key={`${sel.id}-${sel.status}-${(sel.points || []).length}`} m={sel} scope={scope} onJump={onJump}
@@ -763,39 +763,61 @@ function NewMeasurement({ draft, scope, onCreate, onCancel }: {
 const PARTS: [string, string, string][] = [["walls", "Walls", "wall"], ["ceiling", "Ceiling", "ceiling"], ["base", "Base / trim (LF)", "trim"],
   ["doors", "Doors", "door"], ["frames", "Door frames", "frame"]];
 
-function RoomForm({ mode, outline, doors, scope, rooms, onCreate, onCancel }: {
-  mode: "room" | "doors"; outline: Pt[]; doors: Pt[]; scope: Row[]; rooms: Row[];
+function calFor(page: Row, pts: Pt[]): Row | null {
+  const cals: Row[] = page?.calibrations || [];
+  if (!cals.length || !pts.length) return null;
+  const cx = pts.reduce((a, p) => a + p[0], 0) / pts.length, cy = pts.reduce((a, p) => a + p[1], 0) / pts.length;
+  return cals.find((c) => c.region && cx >= c.region[0] && cx <= c.region[2] && cy >= c.region[1] && cy <= c.region[3])
+    || cals.find((c) => !c.region) || cals[0];
+}
+
+function RoomForm({ mode, outline, doors, scope, rooms, page, onCreate, onCancel }: {
+  mode: "room" | "doors"; outline: Pt[]; doors: Pt[]; scope: Row[]; rooms: Row[]; page: Row;
   onCreate: (b: Row) => Promise<void>; onCancel: () => void;
 }) {
-  const [num, setNum] = useState("");
+  const [rnum, setNum] = useState("");
   const [name, setName] = useState("");
   const [h, setH] = useState<Row>({ ft: "", basis: "explicit", source: "" });
+  const [details, setDetails] = useState<Record<string, boolean>>({});
   const [door, setDoor] = useState({ w: 3, h: 7 });
   const [deduct, setDeduct] = useState(true);
   const avail = (k: string) => mode === "doors" ? ["doors", "frames"].includes(k) : (["doors", "frames"].includes(k) ? doors.length > 0 : true);
   const [parts, setParts] = useState<Row>(() => Object.fromEntries(PARTS.map(([k]) => [k, { on: avail(k) && k !== "base", scope_item_id: "", new: { finish_coats: 2 } }])));
   const busy = useRef(false);
-  const room = rooms.find((r) => r.number === num);
+  const room = rooms.find((r) => r.number === rnum);
   useEffect(() => {
     if (room) {
       if (!name) setName(room.name || "");
-      if (room.ceiling_height_ft != null && h.ft === "") setH({ ft: room.ceiling_height_ft, basis: room.height_basis || "explicit", source: room.height_source || "" });
+      if (room.ceiling_height_ft != null && h.ft === "") setH({ ft: room.ceiling_height_ft, basis: "explicit", source: room.height_source || "From the plans" });
     }
     // preselect matching scope items for this room
     setParts((ps: Row) => Object.fromEntries(Object.entries(ps).map(([k, v]: [string, any]) => {
       const surf = PARTS.find((x) => x[0] === k)![2];
-      const match = scope.filter((s) => s.surface === surf && (mode === "doors" || !num || s.room_number === num));
+      const match = scope.filter((s) => s.surface === surf && (mode === "doors" || !rnum || s.room_number === rnum));
       return [k, { ...v, scope_item_id: v.scope_item_id && match.some((s) => String(s.id) === v.scope_item_id) ? v.scope_item_id : (match[0] ? String(match[0].id) : "") }];
     })));
-  }, [num]);
+  }, [rnum]);
   const setP = (k: string, x: Row) => setParts({ ...parts, [k]: { ...parts[k], ...x } });
+  const cal = calFor(page, outline.length ? outline : doors);
+  const fpp: number | null = cal?.ft_per_pt ?? null;
+  const n = outline.length;
+  const perim = fpp && n >= 3 ? outline.reduce((a, p, i) => a + dist(p, outline[(i + 1) % n]), 0) * fpp : null;
+  const area = fpp && n >= 3 ? Math.abs(outline.reduce((a, p, i) => { const q = outline[(i + 1) % n]; return a + p[0] * q[1] - q[0] * p[1]; }, 0)) / 2 * fpp * fpp : null;
+  const hNum = h.ft === "" ? null : Number(h.ft);
+  const ded = deduct ? doors.length * door.w * door.h : 0;
+  const qty: Record<string, string> = {
+    walls: perim == null ? "–" : hNum == null ? `${num(perim, 1)} LF × height?` : `${num(Math.max(0, perim * hNum - ded), 0)} SF`,
+    ceiling: area == null ? "–" : `${num(area, 0)} SF`,
+    base: perim == null ? "–" : `${num(perim, 1)} LF`,
+    doors: `${doors.length} EA`, frames: `${doors.length} EA`,
+  };
   const nums = [...new Set([...rooms.map((r) => r.number), ...scope.map((s) => s.room_number).filter(Boolean)])].sort();
   const create = async () => {
     if (busy.current) return;
     busy.current = true;
     const ps = Object.fromEntries(Object.entries(parts).filter(([k, v]: [string, any]) => v.on && avail(k)).map(([k, v]: [string, any]) =>
       [k, v.scope_item_id ? { scope_item_id: Number(v.scope_item_id) } : { new: v.new }]));
-    await onCreate({ outline, doors, room_number: num, room_name: name, parts: ps, height_ft: h.ft === "" ? null : Number(h.ft),
+    await onCreate({ outline, doors, room_number: rnum, room_name: name, parts: ps, height_ft: h.ft === "" ? null : Number(h.ft),
       height_basis: h.basis, height_source: h.source, door_width_ft: door.w, door_height_ft: door.h, deduct_doors: deduct });
     busy.current = false;
   };
@@ -803,19 +825,24 @@ function RoomForm({ mode, outline, doors, scope, rooms, onCreate, onCancel }: {
     <div className="card" style={{ borderColor: "#c8102e" }}>
       <h3>{mode === "room" ? "Whole room" : "Doors & frames"} <span className="muted small">{mode === "room" ? `${outline.length} corners · ` : ""}{doors.length} door{doors.length === 1 ? "" : "s"}</span></h3>
       <div className="grid2" style={{ gap: 6 }}>
-        <label>Room no.<input list="xp-rooms" value={num} onChange={(e) => setNum(e.target.value)} placeholder={mode === "doors" ? "optional" : "101"} /></label>
+        <label>Room no.<input list="xp-rooms" value={rnum} onChange={(e) => setNum(e.target.value)} placeholder={mode === "doors" ? "optional" : "101"} /></label>
         <datalist id="xp-rooms">{nums.map((n) => <option key={n} value={n} />)}</datalist>
         <label>Room name<input value={name} onChange={(e) => setName(e.target.value)} placeholder="Lobby" /></label>
       </div>
       {mode === "room" && (
-        <div className="grid2" style={{ gap: 6, marginTop: 6 }}>
-          <label>Wall height (ft)<input type="number" step="any" value={h.ft} onChange={(e) => setH({ ...h, ft: e.target.value })} placeholder="e.g. 9" /></label>
-          <label>Height basis<select value={h.basis} onChange={(e) => setH({ ...h, basis: e.target.value })}>
-            <option value="explicit">from the documents</option><option value="allowance">my allowance</option></select></label>
-          <label style={{ gridColumn: "span 2" }}>Height source / reason<input value={h.source} onChange={(e) => setH({ ...h, source: e.target.value })} placeholder="A-601 finish schedule: CLG 9'-0&quot;" /></label>
-        </div>
+        <>
+          <label style={{ marginTop: 6 }}>Wall height (ft)<input autoFocus type="number" step="any" value={h.ft} onChange={(e) => setH({ ...h, ft: e.target.value, source: "" })} placeholder="e.g. 9" /></label>
+          <div className="small muted">{room?.ceiling_height_ft != null ? `Plans show ${room.ceiling_height_ft} ft for room ${room.number}${room.height_source ? ` (${room.height_source})` : ""}.` : "Type the height; if the plans list it for this room number it fills in by itself."}</div>
+          {!fpp && <div className="notice warning small">This sheet has no scale yet – use Calibrate or Type scale first so quantities can be calculated.</div>}
+          <div className="grid2" style={{ gap: 4, marginTop: 8, background: "#f6f7f9", padding: 8, borderRadius: 4 }}>
+            <div className="small muted">Perimeter</div><div><b>{perim == null ? "–" : `${num(perim, 1)} LF`}</b></div>
+            <div className="small muted">Floor / ceiling area</div><div><b>{area == null ? "–" : `${num(area, 0)} SF`}</b></div>
+            <div className="small muted">Wall area</div><div><b>{qty.walls}</b>{ded > 0 && hNum != null ? <span className="small muted"> (less {doors.length} door{doors.length === 1 ? "" : "s"})</span> : null}</div>
+            <div className="small muted">Doors / frames</div><div><b>{doors.length}</b></div>
+          </div>
+        </>
       )}
-      <h4>Measure</h4>
+      <h4>Keep these areas</h4>
       {PARTS.filter(([k]) => avail(k)).map(([k, label, surf]) => {
         const v = parts[k];
         const opts = scope.filter((s) => s.surface === surf);
@@ -823,13 +850,15 @@ function RoomForm({ mode, outline, doors, scope, rooms, onCreate, onCancel }: {
           <div key={k} style={{ borderBottom: "1px solid #eee", padding: "5px 0" }}>
             <label style={{ flexDirection: "row", alignItems: "center", gap: 6, fontWeight: 600 }}>
               <input type="checkbox" checked={v.on} onChange={(e) => setP(k, { on: e.target.checked })} /> {label}
-              <span className="muted small" style={{ fontWeight: 400 }}>{k === "walls" ? "perimeter × height − doors" : k === "ceiling" ? "outline area" : k === "base" ? "perimeter" : `${doors.length} EA`}</span></label>
+              <span style={{ marginLeft: "auto", fontWeight: 700 }}>{qty[k]}</span></label>
             {v.on && (
               <div style={{ paddingLeft: 22, marginTop: 4 }}>
-                <select className="small" style={{ width: "100%" }} value={v.scope_item_id} onChange={(e) => setP(k, { scope_item_id: e.target.value })}>
-                  <option value="">+ new scope item (describe below)</option>
-                  {opts.map((s) => <option key={s.id} value={s.id}>{scopeLabel(s)}</option>)}</select>
-                {!v.scope_item_id && <div style={{ marginTop: 4 }}><NewScopeFields surface={false} v={v.new} set={(x, y) => setP(k, { new: { ...v.new, [x]: y } })} /></div>}
+                {opts.length > 0 && <select className="small" style={{ width: "100%" }} value={v.scope_item_id} onChange={(e) => setP(k, { scope_item_id: e.target.value })}>
+                  <option value="">New line for this room</option>
+                  {opts.map((s) => <option key={s.id} value={s.id}>{scopeLabel(s)}</option>)}</select>}
+                {!v.scope_item_id && (details[k]
+                  ? <div style={{ marginTop: 4 }}><NewScopeFields surface={false} v={v.new} set={(x, y) => setP(k, { new: { ...v.new, [x]: y } })} /></div>
+                  : <button className="link small" onClick={() => setDetails({ ...details, [k]: true })}>+ paint details (tag, color, sheen, coats) – optional</button>)}
               </div>
             )}
           </div>
@@ -922,25 +951,21 @@ function MeasurementPanel({ m, scope, onSave, onApprove, onUnapprove, onDelete, 
       </div>
       {isWall && (
         <div className="grid2" style={{ gap: 6, marginTop: 6 }}>
-          <label>Wall height (ft) – default<input type="number" value={f.height_ft} onChange={(e) => set("height_ft", e.target.value)} /></label>
-          <label>Height basis<select value={f.height_basis} onChange={(e) => set("height_basis", e.target.value)}>
-            <option value="">– none –</option><option value="explicit">explicit (from documents)</option><option value="allowance">allowance (estimator)</option></select></label>
-          <label style={{ gridColumn: "span 2" }}>Height source / reason<input value={f.height_source} onChange={(e) => set("height_source", e.target.value)} /></label>
+          <label>Wall height (ft)<input type="number" value={f.height_ft} onChange={(e) => setF({ ...f, height_ft: e.target.value, height_basis: "explicit", height_source: "" })} /></label>
+          <div className="small muted" style={{ alignSelf: "end" }}>{f.height_source && f.height_source !== "Entered by estimator" ? `From: ${f.height_source}` : "Entered by you – final."}</div>
         </div>
       )}
       {isWall && segs.length > 1 && (
         <>
           <h4>Height per wall segment</h4>
           <div className="small muted" style={{ marginBottom: 4 }}>Leave blank to use the default height. Segment numbers are shown on the drawing when this measurement is selected.</div>
-          <table><thead><tr><th>#</th><th className="num">Length</th><th>Height ft</th><th>Basis</th><th>Source / reason</th></tr></thead>
+          <table><thead><tr><th>#</th><th className="num">Length</th><th>Height ft</th></tr></thead>
             <tbody>{segs.map((sg, i) => {
               const o = f.segment_heights[i] || {};
               return (
                 <tr key={i}><td><b>{sg.n}</b></td><td className="num small">{ftin(sg.length_ft)}</td>
                   <td><input type="number" style={{ width: 62 }} value={o.height_ft ?? ""} placeholder={m.height_ft ?? "?"} onChange={(e) => seg(i, "height_ft", e.target.value)} /></td>
-                  <td><select className="small" value={o.basis || "explicit"} onChange={(e) => seg(i, "basis", e.target.value)} disabled={!o.height_ft && o.height_ft !== 0}>
-                    <option value="explicit">explicit</option><option value="allowance">allowance</option></select></td>
-                  <td><input style={{ width: "100%" }} value={o.source || ""} placeholder={o.height_ft ? "required" : ""} onChange={(e) => seg(i, "source", e.target.value)} disabled={!o.height_ft && o.height_ft !== 0} /></td></tr>
+                  </tr>
               );
             })}</tbody></table>
         </>

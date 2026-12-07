@@ -126,6 +126,9 @@ def create_demo():
     for f in files:
         ingest.ingest_file(pid, f.name, f.read_bytes())
     process_project(pid)
+    # sample unit prices so the demo shows a price (your own rates are set in Estimate > Takeoff & unit prices)
+    estimate.save_settings(pid, {"unit_rates": {"wall": 1.10, "ceiling": 1.25, "door": 85, "frame": 45, "trim": 1.50,
+                                                "exterior_wall": 1.60, "exposed_structure": 1.75, "specialty": 2.50}})
     return db.get("projects", pid)
 
 
@@ -344,9 +347,9 @@ def patch_room(rid: int, body: dict):
     basis = body.get("height_basis")
     src = (body.get("height_source") or "").strip()
     if h is not None and basis not in ("explicit", "allowance"):
-        raise HTTPException(400, "height_basis must be 'explicit' (from a document) or 'allowance' (estimator-entered).")
+        basis = "explicit"
     if h is not None and not src:
-        raise HTTPException(400, "Record where the height came from, or why it is an allowance.")
+        src = "Entered by estimator"
     db.update("rooms", rid, {"ceiling_height_ft": h, "height_basis": basis or "", "height_source": src})
     # push to wall measurements of this room that took their height from the room
     for m in db.q("""SELECT m.id, m.height_basis FROM measurements m JOIN scope_items s ON s.id=m.scope_item_id
@@ -579,6 +582,32 @@ def del_pb_item(iid: int):
 @app.get("/api/projects/{pid}/estimate-settings")
 def get_settings(pid: int):
     return estimate.get_settings(pid)
+
+
+@app.get("/api/unit-rates")
+def get_unit_rates():
+    return estimate.default_unit_rates()
+
+
+@app.put("/api/unit-rates")
+def put_unit_rates(body: dict):
+    return estimate.save_default_unit_rates(body)
+
+
+@app.post("/api/projects/{pid}/approve-ready")
+def approve_ready(pid: int):
+    """Approve every draft/suggested measurement that has a quantity and no problems (skips possible double counts)."""
+    ok, skipped = [], []
+    for m in db.q("SELECT * FROM measurements WHERE project_id=? AND status IN ('draft','suggested') ORDER BY id", (pid,)):
+        if m["quantity"] is None or (m["problems"] or []):
+            skipped.append({"id": m["id"], "label": m["label"], "why": (m["problems"] or ["no quantity yet"])[0]})
+            continue
+        try:
+            takeoff.approve(m["id"])
+            ok.append(m["id"])
+        except takeoff.TakeoffError as e:
+            skipped.append({"id": m["id"], "label": m["label"], "why": str(e)[:200]})
+    return {"approved": ok, "skipped": skipped}
 
 
 @app.put("/api/projects/{pid}/estimate-settings")

@@ -11,7 +11,7 @@ from datetime import date
 from xml.sax.saxutils import escape
 
 from reportlab.lib import colors
-from reportlab.lib.enums import TA_CENTER, TA_RIGHT
+from reportlab.lib.enums import TA_CENTER, TA_JUSTIFY, TA_RIGHT
 from reportlab.lib.pagesizes import letter
 from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
 from reportlab.pdfgen import canvas as rl_canvas
@@ -20,13 +20,13 @@ from reportlab.platypus import (CondPageBreak, Image, KeepTogether, PageBreak, P
 
 from . import proposal
 
-BRAND = colors.HexColor("#C8102E")
-INK = colors.HexColor("#1B1B1F")
-GREY = colors.HexColor("#6B6B76")
-LIGHT = colors.HexColor("#F3F1EE")
-RULE = colors.HexColor("#DDDDDD")
+INK = colors.HexColor("#111111")
+GREY = colors.HexColor("#555555")
+SHADE = colors.HexColor("#EDEDED")
+RULE = colors.HexColor("#9A9A9A")
+HAIR = colors.HexColor("#CFCFCF")
 W, H = letter
-LM = RM = 48
+LM = RM = 54
 CW = W - LM - RM
 
 BID_NOTES = {
@@ -39,42 +39,34 @@ BID_NOTES = {
 
 def _styles():
     ss = getSampleStyleSheet()
-    body = ParagraphStyle("b", parent=ss["Normal"], fontName="Helvetica", fontSize=9.5, leading=13, textColor=INK)
+    body = ParagraphStyle("b", parent=ss["Normal"], fontName="Times-Roman", fontSize=10.5, leading=13.6, textColor=INK)
+    sans = ParagraphStyle("sn", parent=body, fontName="Helvetica", fontSize=8.6, leading=10.8)
     return {
         "body": body,
-        "just": ParagraphStyle("j", parent=body, spaceAfter=6),
-        "small": ParagraphStyle("s", parent=body, fontSize=7.5, leading=9.5, textColor=GREY),
-        "cell": ParagraphStyle("c", parent=body, fontSize=8.2, leading=10.2),
-        "cellb": ParagraphStyle("cb", parent=body, fontSize=8.2, leading=10.2, fontName="Helvetica-Bold"),
-        "head": ParagraphStyle("hd", parent=body, fontSize=8.2, leading=10.2, fontName="Helvetica-Bold", textColor=colors.white),
+        "just": ParagraphStyle("j", parent=body, alignment=TA_JUSTIFY, spaceAfter=7),
+        "small": ParagraphStyle("s", parent=body, fontSize=8.8, leading=11, textColor=GREY),
+        "cell": ParagraphStyle("c", parent=sans),
+        "cellb": ParagraphStyle("cb", parent=sans, fontName="Helvetica-Bold"),
+        "head": ParagraphStyle("hd", parent=sans, fontName="Helvetica-Bold", fontSize=8, leading=10),
         "right": ParagraphStyle("r", parent=body, alignment=TA_RIGHT),
-        "h1": ParagraphStyle("h1", parent=body, fontName="Helvetica-Bold", fontSize=13, leading=17, spaceBefore=14, spaceAfter=6),
-        "h3": ParagraphStyle("h3", parent=body, fontName="Helvetica-Bold", fontSize=10, leading=13, spaceBefore=8, spaceAfter=3),
-        "term": ParagraphStyle("t", parent=body, fontSize=8.6, leading=11.4, spaceAfter=5),
-        "bullet": ParagraphStyle("bl", parent=body, leftIndent=12, bulletIndent=2, spaceAfter=3),
-        "cover_t": ParagraphStyle("ct", parent=body, fontName="Helvetica-Bold", fontSize=26, leading=31, textColor=INK),
-        "cover_p": ParagraphStyle("cp", parent=body, fontName="Helvetica", fontSize=15, leading=20, textColor=INK),
-        "cover_l": ParagraphStyle("cl", parent=body, fontSize=8, leading=10, textColor=GREY, fontName="Helvetica-Bold"),
-        "cover_v": ParagraphStyle("cv", parent=body, fontSize=10.5, leading=14),
-        "center": ParagraphStyle("cc", parent=body, alignment=TA_CENTER, textColor=GREY, fontSize=8),
+        "part": ParagraphStyle("pt", parent=body, fontName="Helvetica-Bold", fontSize=12, leading=15, alignment=TA_CENTER,
+                               spaceBefore=4, spaceAfter=2),
+        "partsub": ParagraphStyle("ps", parent=body, fontName="Helvetica", fontSize=8.5, leading=11, alignment=TA_CENTER,
+                                  textColor=GREY, spaceAfter=10),
+        "title": ParagraphStyle("tt", parent=body, fontName="Helvetica-Bold", fontSize=14, leading=18, alignment=TA_CENTER,
+                                spaceAfter=2),
+        "h1": ParagraphStyle("h1", parent=body, fontName="Helvetica-Bold", fontSize=10.5, leading=14, spaceBefore=12,
+                             spaceAfter=5),
+        "h3": ParagraphStyle("h3", parent=body, fontName="Helvetica-Bold", fontSize=9.5, leading=12.5, spaceBefore=8, spaceAfter=3),
+        "term": ParagraphStyle("t", parent=body, fontSize=9.6, leading=12.4, alignment=TA_JUSTIFY, spaceAfter=6),
+        "bullet": ParagraphStyle("bl", parent=body, leftIndent=26, bulletIndent=0, spaceAfter=3, alignment=TA_JUSTIFY),
+        "center": ParagraphStyle("cc", parent=body, alignment=TA_CENTER, textColor=GREY, fontSize=8.5),
     }
 
 
 def _x(text) -> str:
     """Escape user text for reportlab and keep line breaks."""
     return escape(str(text or "")).replace("\n", "<br/>")
-
-
-def _is_dark(path) -> bool:
-    """True when the logo has a dark background (drawn straight onto the dark cover band)."""
-    try:
-        from PIL import Image as PILImage
-        im = PILImage.open(path).convert("RGBA")
-        w, h = im.size
-        px = [im.getpixel(p) for p in ((1, 1), (w - 2, 1), (1, h - 2), (w - 2, h - 2))]
-        return all(a > 200 and (r + g + b) / 3 < 50 for r, g, b, a in px)
-    except Exception:
-        return False
 
 
 class _Numbered(rl_canvas.Canvas):
@@ -142,14 +134,17 @@ def _systems(res: dict) -> list[list[str]]:
     return rows
 
 
-def _table(data, widths, st, zebra=True, head=True):
+def _table(data, widths, st, head=True, box=False):
+    """Plain ruled table: light grey header band, hairlines between rows."""
     t = Table(data, colWidths=widths, repeatRows=1 if head else 0)
-    style = [("VALIGN", (0, 0), (-1, -1), "TOP"), ("LINEBELOW", (0, 0), (-1, -1), 0.25, RULE),
-             ("TOPPADDING", (0, 0), (-1, -1), 3), ("BOTTOMPADDING", (0, 0), (-1, -1), 3)]
+    style = [("VALIGN", (0, 0), (-1, -1), "TOP"), ("LINEBELOW", (0, 0), (-1, -1), 0.4, HAIR),
+             ("TOPPADDING", (0, 0), (-1, -1), 3), ("BOTTOMPADDING", (0, 0), (-1, -1), 3),
+             ("LEFTPADDING", (0, 0), (-1, -1), 4), ("RIGHTPADDING", (0, 0), (-1, -1), 4)]
     if head:
-        style += [("BACKGROUND", (0, 0), (-1, 0), INK)]
-    if zebra:
-        style += [("ROWBACKGROUNDS", (0, 1 if head else 0), (-1, -1), [colors.white, LIGHT])]
+        style += [("BACKGROUND", (0, 0), (-1, 0), SHADE), ("LINEABOVE", (0, 0), (-1, 0), 0.8, INK),
+                  ("LINEBELOW", (0, 0), (-1, 0), 0.8, INK)]
+    if box:
+        style += [("BOX", (0, 0), (-1, -1), 0.8, INK)]
     t.setStyle(TableStyle(style))
     return t
 
@@ -173,271 +168,211 @@ def build(rev: dict, questions: list[dict] | None = None, preview: bool = False)
     st = _styles()
     number = f"{p['id']}-{rev['number']}" if not preview else f"{p['id']}-PREVIEW"
     logo = proposal.logo_path(co.get("logo") or "")
-    logo_dark = _is_dark(logo) if logo else False
+    title = sec.get("title") or "Painting Proposal"
     buf = io.BytesIO()
 
-    def wordmark(c, x, y, scale=1.0, dark=False):
-        c.setFillColor(BRAND)
-        for i in range(3):
-            xx = x + i * 9 * scale
-            path = c.beginPath()
-            path.moveTo(xx, y)
-            path.lineTo(xx + 6 * scale, y)
-            path.lineTo(xx + 16 * scale, y + 40 * scale)
-            path.lineTo(xx + 10 * scale, y + 40 * scale)
-            path.close()
-            c.drawPath(path, fill=1, stroke=0)
-        c.setFillColor(colors.white if dark else INK)
-        c.setFont("Helvetica-BoldOblique", 19 * scale)
-        c.drawString(x + 36 * scale, y + 16 * scale, co["name"].upper())
-        c.setFont("Helvetica", 8 * scale)
-        c.setFillColor(colors.white if dark else GREY)
-        c.drawString(x + 37 * scale, y + 4 * scale, co.get("tagline") or "")
-
-    def draw_logo(c, x, y, max_w, max_h, dark=False):
+    def draw_logo(c, x, y, max_w, max_h):
         if logo:
             try:
                 from reportlab.lib.utils import ImageReader
                 ir = ImageReader(str(logo))
                 iw, ih = ir.getSize()
                 sc = min(max_w / iw, max_h / ih)
-                c.drawImage(ir, x, y, iw * sc, ih * sc, mask="auto")
+                c.drawImage(ir, x, y + (max_h - ih * sc) / 2, iw * sc, ih * sc, mask="auto")
                 return
             except Exception:
                 pass
-        wordmark(c, x, y + max(0, (max_h - 40) / 2), min(1.0, max_h / 40), dark)
+        c.setFillColor(INK)
+        c.setFont("Helvetica-Bold", 15)
+        c.drawString(x, y + max_h / 2, co["name"].upper())
 
-    def footer(c, page, total):
+    def letterhead(c, doc):
+        c.saveState()
+        draw_logo(c, LM, H - 98, 170, 62)
+        c.setFillColor(INK)
+        c.setFont("Helvetica-Bold", 12)
+        c.drawRightString(W - RM, H - 48, co["name"])
+        c.setFont("Helvetica", 8.2)
+        c.setFillColor(GREY)
+        y = H - 61
+        for line in (co.get("tagline"), co.get("address"),
+                     "  |  ".join(x for x in (co.get("phone"), co.get("email")) if x), co.get("website"),
+                     ("License No. " + co["license"]) if co.get("license") else ""):
+            if line:
+                c.drawRightString(W - RM, y, line)
+                y -= 10.5
+        c.setStrokeColor(INK)
+        c.setLineWidth(1.2)
+        c.line(LM, H - 106, W - RM, H - 106)
+        c.setLineWidth(0.4)
+        c.line(LM, H - 109, W - RM, H - 109)
+        c.restoreState()
+
+    def page_frame(c, page, total):
         c.saveState()
         if page > 1:
-            draw_logo(c, LM, H - 64, 170, 46)
-            c.setFillColor(INK)
-            c.setFont("Helvetica-Bold", 9)
-            c.drawRightString(W - RM, H - 36, sec.get("title") or "Painting Proposal")
-            c.setFont("Helvetica", 8)
+            c.setFont("Helvetica", 7.8)
             c.setFillColor(GREY)
-            c.drawRightString(W - RM, H - 48, f"{p['name']}  |  Proposal #{number}")
-            c.setFillColor(BRAND)
-            c.rect(LM, H - 68, CW, 2, fill=1, stroke=0)
+            c.drawString(LM, H - 40, f"{co['name']}  |  Proposal No. {number}")
+            c.drawRightString(W - RM, H - 40, p["name"][:70])
+            c.setStrokeColor(RULE)
+            c.setLineWidth(0.5)
+            c.line(LM, H - 45, W - RM, H - 45)
         c.setStrokeColor(RULE)
-        c.line(LM, 46, W - RM, 46)
-        c.setFont("Helvetica", 7)
+        c.setLineWidth(0.5)
+        c.line(LM, 50, W - RM, 50)
+        c.setFont("Helvetica", 7.5)
         c.setFillColor(GREY)
-        contact = "  |  ".join(x for x in (co["name"], co.get("address"), co.get("phone"), co.get("email"),
-                                            ("Lic. " + co["license"]) if co.get("license") else "") if x)
-        c.drawString(LM, 34, contact[:150])
-        c.drawRightString(W - RM, 34, f"Page {page} of {total}")
-        if page > 1:
-            c.drawString(LM, 23, "Initials:  ________  ________")
+        c.drawString(LM, 38, "Initials:   Contractor ________     Subcontractor ________")
+        c.drawRightString(W - RM, 38, f"Page {page} of {total}")
         if preview:
             c.setFont("Helvetica-Bold", 60)
-            c.setFillColor(colors.Color(0.78, 0.06, 0.18, alpha=0.08))
+            c.setFillColor(colors.Color(0, 0, 0, alpha=0.06))
             c.translate(W / 2, H / 2)
             c.rotate(40)
             c.drawCentredString(0, 0, "PREVIEW - NOT SAVED")
         c.restoreState()
 
-    def cover(c, doc):
-        c.saveState()
-        c.setFillColor(colors.black if logo_dark else INK)
-        c.rect(0, H - 230, W, 230, fill=1, stroke=0)
-        c.setFillColor(BRAND)
-        c.rect(0, H - 238, W, 8, fill=1, stroke=0)
-        if logo and logo_dark:
-            draw_logo(c, LM - 6, H - 168, 260, 150)
-        elif logo:
-            c.setFillColor(colors.white)
-            c.roundRect(LM - 8, H - 150, 252, 104, 6, fill=1, stroke=0)
-            draw_logo(c, LM, H - 142, 236, 88)
-        else:
-            wordmark(c, LM, H - 120, 1.5, dark=True)
-        c.setFillColor(colors.white)
-        c.setFont("Helvetica", 9)
-        y = H - 190
-        if logo and logo_dark:      # contact block on the right, beside the logo
-            c.setFont("Helvetica-Bold", 11)
-            c.drawRightString(W - RM, H - 90, co["name"])
-            c.setFont("Helvetica", 9)
-            yy = H - 106
-            for line in (co.get("address"), co.get("phone"), co.get("email"), co.get("website"),
-                         ("License / Reg. " + co["license"]) if co.get("license") else ""):
-                if line:
-                    c.drawRightString(W - RM, yy, line)
-                    yy -= 13
-            c.restoreState()
-            return
-        for line in (co.get("address"), "  |  ".join(x for x in (co.get("phone"), co.get("email"), co.get("website")) if x),
-                     ("License / Reg. " + co["license"]) if co.get("license") else ""):
-            if line:
-                c.drawString(LM, y, line)
-                y -= 12
-        c.restoreState()
-
-    doc = SimpleDocTemplate(buf, pagesize=letter, leftMargin=LM, rightMargin=RM, topMargin=84, bottomMargin=60,
-                            title=f"{sec.get('title') or 'Proposal'} - {p['name']}", author=co["name"])
+    doc = SimpleDocTemplate(buf, pagesize=letter, leftMargin=LM, rightMargin=RM, topMargin=62, bottomMargin=66,
+                            title=f"{title} - {p['name']}", author=co["name"])
     story = []
     n = [0]
 
-    def H1(title):
+    def H1(text):
         n[0] += 1
-        story.append(CondPageBreak(110))
-        story.append(Paragraph(f"<font color='#C8102E'>{n[0]}.</font>&nbsp;&nbsp;{_x(title)}", st["h1"]))
+        story.append(CondPageBreak(90))
+        story.append(Paragraph(f"{n[0]}.&nbsp;&nbsp;{_x(text)}", st["h1"]))
 
     def bullets(items):
-        for it in items:
-            story.append(Paragraph(_x(f(it)), st["bullet"], bulletText="•"))
+        for i, it in enumerate(items, 1):
+            story.append(Paragraph(_x(f(it)), st["bullet"], bulletText=f"{n[0]}.{i}"))
 
-    # ---------------------------------------------------------------- cover page
-    story.append(Spacer(1, 170))
-    story.append(Paragraph(_x(sec.get("title") or "Painting Proposal").upper(), st["cover_l"]))
-    story.append(Spacer(1, 4))
-    story.append(Paragraph(_x(p["name"]), st["cover_t"]))
-    if p.get("address"):
-        story.append(Paragraph(_x(p["address"]), st["cover_p"]))
-    story.append(Spacer(1, 22))
+    def part(letter_, name, sub):
+        story.append(Paragraph(f"PART {letter_} &mdash; {_x(name)}", st["part"]))
+        story.append(Paragraph(_x(sub), st["partsub"]))
 
+    cell = lambda x, b=False: Paragraph(_x(x), st["cellb" if b else "cell"])
+
+    # ---------------------------------------------------------------- page 1: letter and bid summary
+    story.append(Spacer(1, 48))
+    story.append(Paragraph(_x(title).upper(), st["title"]))
+    story.append(Paragraph(f"Proposal No. {_x(number)}", st["partsub"]))
     to = "<br/>".join(_x(x) for x in (p.get("gc"), ("Attn: " + pr["attention"]) if pr.get("attention") else "",
                                       pr.get("recipient_address"), pr.get("recipient_email"), pr.get("recipient_phone")) if x) or "-"
-    by = "<br/>".join(_x(x) for x in (co["name"], co.get("estimator_name") or co.get("signer_name"),
-                                      co.get("estimator_email") or co.get("email"), co.get("estimator_phone") or co.get("phone")) if x)
-    L = lambda x: Paragraph(_x(x).upper(), st["cover_l"])
-    V = lambda x: Paragraph(x, st["cover_v"])
-    grid = Table([[L("Prepared for"), V(to), L("Prepared by"), V(by)],
-                  [L("Owner / client"), V(_x(p.get("client") or "-")), L("Proposal no."), V(_x(number))]],
-                 colWidths=[78, CW / 2 - 78, 78, CW / 2 - 78])
-    grid.setStyle(TableStyle([("VALIGN", (0, 0), (-1, -1), "TOP"), ("LEFTPADDING", (0, 0), (-1, -1), 0),
-                              ("BOTTOMPADDING", (0, 0), (-1, -1), 8), ("TOPPADDING", (0, 0), (-1, -1), 2)]))
-    story.append(grid)
-    story.append(Spacer(1, 18))
-    facts = Table([[Paragraph(x, st["cover_l"]) for x in ("PROPOSAL DATE", "BID DATE", "VALID THROUGH", "BASE BID")],
-                   [Paragraph(_x(vals["date"]), st["cover_v"]), Paragraph(_x(p.get("bid_date") or "-"), st["cover_v"]),
-                    Paragraph(_x(vals["valid_until"]), st["cover_v"]),
-                    Paragraph(f"<b>${t['final_price']:,.2f}</b>", ParagraphStyle("bb", parent=st["cover_v"], fontSize=15, leading=18))]],
-                  colWidths=[CW / 4] * 4)
-    facts.setStyle(TableStyle([("BACKGROUND", (0, 0), (-1, -1), LIGHT), ("LINEABOVE", (0, 0), (-1, 0), 3, BRAND),
-                               ("TOPPADDING", (0, 0), (-1, -1), 6), ("BOTTOMPADDING", (0, 0), (-1, -1), 6),
-                               ("LEFTPADDING", (0, 0), (-1, -1), 10)]))
-    story.append(facts)
-    story.append(Spacer(1, 26))
-    toc = ["Cover letter", "Project information", "Pricing summary", "Scope of work"]
-    if inc.get("include_systems", True) and res["lines"]:
-        toc.append("Paint systems and colors")
-    toc += ["Inclusions", "Exclusions", "Qualifications and clarifications", "Schedule", "Payment terms", "Warranty",
-            "Insurance and bonds"]
-    tm_rows = [r for r in sec.get("tm_rates") or [] if r.get("rate") is not None or r.get("rate_text")]
-    if inc.get("include_tm_rates", True) and tm_rows:
-        toc.append("Extra work rates")
-    toc += ["Terms and conditions", "Acceptance"]
-    story.append(Paragraph("CONTENTS", st["cover_l"]))
-    story.append(Paragraph("&nbsp;&nbsp;·&nbsp;&nbsp;".join(_x(x) for x in toc), st["small"]))
-    story.append(PageBreak())
-
-    # ---------------------------------------------------------------- cover letter
-    story.append(Paragraph(_x(vals["date"]), st["body"]))
-    story.append(Spacer(1, 10))
-    story.append(Paragraph(to, st["body"]))
-    story.append(Spacer(1, 12))
-    story.append(Paragraph(f"<b>Re: {_x(p['name'])}{(' - ' + _x(p['address'])) if p.get('address') else ''}</b>", st["body"]))
-    story.append(Spacer(1, 10))
+    L = lambda x: Paragraph(f"<b>{_x(x)}</b>", st["cell"])
+    V = lambda x: Paragraph(x, st["cell"])
+    info = Table([[L("To"), V(to), L("Proposal date"), V(_x(vals["date"]))],
+                  [L("Project"), V(_x(p["name"])), L("Bid date"), V(_x(p.get("bid_date") or "-"))],
+                  [L("Location"), V(_x(p.get("address") or "-")), L("Valid through"), V(_x(vals["valid_until"]))],
+                  [L("Owner"), V(_x(p.get("client") or "-")), L("Estimator"),
+                   V("<br/>".join(_x(x) for x in (co.get("estimator_name") or co.get("signer_name"),
+                                                 co.get("estimator_phone") or co.get("phone"),
+                                                 co.get("estimator_email") or co.get("email")) if x) or "-")]],
+                 colWidths=[62, CW / 2 - 62, 78, CW / 2 - 78])
+    info.setStyle(TableStyle([("VALIGN", (0, 0), (-1, -1), "TOP"), ("BOX", (0, 0), (-1, -1), 0.8, INK),
+                              ("LINEBELOW", (0, 0), (-1, -2), 0.4, HAIR), ("LINEBEFORE", (2, 0), (2, -1), 0.4, HAIR),
+                              ("BACKGROUND", (0, 0), (0, -1), SHADE), ("BACKGROUND", (2, 0), (2, -1), SHADE),
+                              ("TOPPADDING", (0, 0), (-1, -1), 4), ("BOTTOMPADDING", (0, 0), (-1, -1), 4)]))
+    story.append(info)
+    story.append(Spacer(1, 14))
     for para in f(sec.get("cover_letter") or "").split("\n\n"):
         story.append(Paragraph(_x(para.strip()), st["just"]))
     if pr.get("notes_to_customer"):
         story.append(Paragraph(_x(pr["notes_to_customer"]), st["just"]))
-    story.append(Spacer(1, 10))
-    story.append(Paragraph("Sincerely,", st["body"]))
-    story.append(Spacer(1, 26))
-    story.append(Paragraph("<br/>".join(_x(x) for x in (co.get("signer_name") or co.get("estimator_name"), co.get("signer_title"), co["name"]) if x), st["body"]))
-    story.append(PageBreak())
+    story.append(Spacer(1, 4))
 
-    # ---------------------------------------------------------------- 1. project information
-    H1("Project information")
-    info = [("Project", p["name"]), ("Location", p.get("address") or "-"), ("Owner / client", p.get("client") or "-"),
-            ("General contractor", p.get("gc") or "-"), ("Bid date", p.get("bid_date") or "-"), ("Proposal no.", number),
-            ("Proposal date", vals["date"]), ("Valid through", vals["valid_until"])]
-    if pr.get("start_date"):
-        info.append(("Anticipated start", pr["start_date"]))
-    if pr.get("duration"):
-        info.append(("Estimated duration", pr["duration"]))
-    rows = [[Paragraph(f"<b>{_x(a)}</b>", st["cell"]), Paragraph(_x(b), st["cell"]), Paragraph(f"<b>{_x(c)}</b>", st["cell"]), Paragraph(_x(d), st["cell"])]
-            for (a, b), (c, d) in zip(info[0::2], info[1::2] + [("", "")] * (len(info) % 2))]
-    story.append(_table(rows, [90, CW / 2 - 90, 90, CW / 2 - 90], st, head=False))
-    if inp.get("sheets"):
-        story.append(Paragraph("Documents reviewed", st["h3"]))
-        story.append(Paragraph("This proposal is based on the following sheets (current revisions) and documents. Work "
-                               "shown only on documents not listed is not included.", st["small"]))
-        sh = ", ".join(f"{x['sheet']} rev {x['revision'] or '0'}{(' (' + x['date'] + ')') if x.get('date') else ''}" for x in inp["sheets"])
-        story.append(Paragraph(_x(sh), st["small"]))
-    if inp.get("documents"):
-        story.append(Paragraph("Files: " + _x(", ".join(d["filename"] for d in inp["documents"])), st["small"]))
-
-    # ---------------------------------------------------------------- 2. pricing
-    H1("Pricing summary")
     bid_note = BID_NOTES.get(s.get("bid_type"), BID_NOTES["standard"]).format(company=co["name"])
     tax = {"materials": "Sales tax on materials is included.", "materials_and_equipment": "Sales tax on materials and equipment is included.",
            "none": "Sales tax is not included."}.get(s.get("tax_applies_to"), "")
-    price = Table([[Paragraph(f"<b>BASE BID</b><br/>{_x(bid_note)}<br/><font size=8 color='#6B6B76'>{_x(tax)}</font>", st["body"]),
-                    Paragraph(f"<font size=20><b>${t['final_price']:,.2f}</b></font>", st["right"])]], colWidths=[CW - 190, 190])
-    price.setStyle(TableStyle([("BACKGROUND", (0, 0), (-1, -1), LIGHT), ("LINEABOVE", (0, 0), (-1, 0), 3, BRAND),
-                               ("VALIGN", (0, 0), (-1, -1), "MIDDLE"), ("TOPPADDING", (0, 0), (-1, -1), 10), ("BOTTOMPADDING", (0, 0), (-1, -1), 10)]))
-    story.append(price)
-    story.append(Paragraph(f"Amount in words: {_x(_words(t['final_price']))}", st["small"]))
+    summ = [[Paragraph("<b>BASE BID</b>", st["cell"]), Paragraph(f"<b>${t['final_price']:,.2f}</b>",
+                                                                  ParagraphStyle("bb", parent=st["cell"], fontSize=11, leading=13, alignment=TA_RIGHT))],
+            [Paragraph(_x(_words(t["final_price"])), st["cell"]), ""],
+            [Paragraph(_x(" ".join(x for x in (bid_note, tax) if x)), st["cell"]), ""]]
+    for a in res["alternates"]:
+        amt = a["net_price"]
+        summ.append([cell(f"Alternate {a['alternate']} (not included in base bid)"),
+                     Paragraph(f"{'Add' if amt >= 0 else 'Deduct'} ${abs(amt):,.2f}", ParagraphStyle("ra", parent=st["cell"], alignment=TA_RIGHT))])
+    sm = Table(summ, colWidths=[CW - 150, 150])
+    sm.setStyle(TableStyle([("BOX", (0, 0), (-1, -1), 0.8, INK), ("BACKGROUND", (0, 0), (-1, 0), SHADE),
+                            ("LINEBELOW", (0, 0), (-1, 0), 0.8, INK), ("LINEBELOW", (0, 2), (-1, -2), 0.4, HAIR),
+                            ("SPAN", (0, 1), (-1, 1)), ("SPAN", (0, 2), (-1, 2)), ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+                            ("TOPPADDING", (0, 0), (-1, -1), 4), ("BOTTOMPADDING", (0, 0), (-1, -1), 4)]))
+    story.append(KeepTogether([sm]))
+    story.append(Spacer(1, 14))
+    story.append(Paragraph("Respectfully submitted,", st["body"]))
+    story.append(Spacer(1, 24))
+    story.append(Paragraph("<br/>".join(_x(x) for x in (co.get("signer_name") or co.get("estimator_name"), co.get("signer_title"), co["name"]) if x), st["body"]))
+    story.append(PageBreak())
+
+    # ---------------------------------------------------------------- PART A
+    part("A", "PROPOSAL", "Scope of work, pricing, inclusions, exclusions and qualifications")
+    H1("Contract documents")
+    story.append(Paragraph("This proposal is based on the following documents. Work shown only on documents not listed, "
+                           "or on later revisions, is not included.", st["just"]))
+    if inp.get("sheets"):
+        rows = [_hdr(["Sheet", "Revision", "Date"], st)] + [
+            [cell(x["sheet"]), cell(x.get("revision") or "0"), cell(x.get("date") or "-")] for x in inp["sheets"]]
+        story.append(_table(rows, [CW - 200, 90, 110], st))
+    if inp.get("documents"):
+        story.append(Paragraph("Files: " + _x(", ".join(d["filename"] for d in inp["documents"])), st["small"]))
+
+    H1("Pricing")
+    rows = [_hdr(["Item", "Description", "Amount"], st),
+            [cell("Base bid", True), cell(bid_note), Paragraph(f"<b>${t['final_price']:,.2f}</b>", st["cell"])]]
+    for a in res["alternates"]:
+        desc = "; ".join(f"{r[0]} {r[1]}: {r[3]} {r[4]}".strip() for r in _scope_rows(res, a["alternate"]))
+        amt = a["net_price"]
+        rows.append([cell(f"Alternate {a['alternate']}", True), cell(desc or a.get("description") or ""),
+                     cell(f"{'ADD' if amt >= 0 else 'DEDUCT'} ${abs(amt):,.2f}")])
+    story.append(_table(rows, [90, CW - 200, 110], st))
     if res["alternates"]:
-        story.append(Paragraph("Alternates", st["h3"]))
-        arows = [_hdr(["Alternate", "Description", "Add / (Deduct)"], st)]
-        for a in res["alternates"]:
-            desc = "; ".join(f"{r[0]} {r[1]}: {r[3]} {r[4]}".strip() for r in _scope_rows(res, a["alternate"]))
-            amt = a["net_price"]
-            arows.append([Paragraph(_x(a["alternate"]), st["cellb"]), Paragraph(_x(desc or a.get("description") or ""), st["cell"]),
-                          Paragraph(f"<b>{'ADD' if amt >= 0 else 'DEDUCT'} ${abs(amt):,.2f}</b>", st["cell"])])
-        story.append(_table(arows, [70, CW - 180, 110], st))
-        story.append(Paragraph("Alternates are priced individually and are not included in the base bid unless accepted in writing.", st["small"]))
+        story.append(Paragraph("Alternates are priced individually and are included in the Contract Sum only when accepted "
+                               "in writing (see Part C).", st["small"]))
     allow_lines = [l for l in res["lines"] if l["basis"] == "allowance" or l.get("height_basis") == "allowance"]
     if res["allowances"] or allow_lines:
         story.append(Paragraph("Allowances", st["h3"]))
         for a in res["allowances"]:
-            story.append(Paragraph(f"{_x(a['description'])}: <b>${a['amount']:,.2f}</b> (included in the base bid; unused amounts credited)", st["bullet"], bulletText="•"))
+            story.append(Paragraph(f"{_x(a['description'])}: <b>${a['amount']:,.2f}</b>, included in the base bid; unused "
+                                   "amounts will be credited.", st["bullet"], bulletText="-"))
         for l in allow_lines:
-            story.append(Paragraph(_x(f"{l['label']}: quantity carried as an allowance; adjusted at the unit prices when confirmed."), st["bullet"], bulletText="•"))
+            story.append(Paragraph(_x(f"{l['label']}: quantity carried as an allowance; adjusted at the unit prices when confirmed."),
+                                   st["bullet"], bulletText="-"))
     ups = [u for u in sec.get("unit_prices") or [] if u.get("rate") is not None or u.get("rate_text")]
     if inc.get("include_unit_prices", True) and ups:
         story.append(Paragraph("Unit prices (add or deduct)", st["h3"]))
         rows = [_hdr(["Description", "Unit", "Price"], st)] + [
-            [Paragraph(_x(u["description"]), st["cell"]), Paragraph(_x(u.get("unit") or ""), st["cell"]),
-             Paragraph(_x(u.get("rate_text") or f"${u['rate']:,.2f}"), st["cell"])] for u in ups]
+            [cell(u["description"]), cell(u.get("unit") or ""), cell(u.get("rate_text") or f"${u['rate']:,.2f}")] for u in ups]
         story.append(_table(rows, [CW - 200, 80, 120], st))
 
-    # ---------------------------------------------------------------- 3. scope
     H1("Scope of work")
     if sec.get("scope_summary"):
         story.append(Paragraph(_x(f(sec["scope_summary"])), st["just"]))
     rows = _scope_rows(res)
     if rows:
-        data = [_hdr(["Area", "Surface", "Tag", "System", "Color", "Sheen"], st)] + [[Paragraph(_x(c), st["cell"]) for c in r] for r in rows]
-        story.append(_table(data, [80, 78, 34, CW - 80 - 78 - 34 - 92 - 66, 92, 66], st))
+        data = [_hdr(["Area", "Surface", "Tag", "System", "Color", "Sheen"], st)] + [[cell(c) for c in r] for r in rows]
+        story.append(_table(data, [84, 80, 34, CW - 84 - 80 - 34 - 92 - 60, 92, 60], st))
     else:
         story.append(Paragraph("No priced scope lines in this revision.", st["small"]))
 
     if inc.get("include_systems", True) and res["lines"]:
         H1("Paint systems and colors")
-        story.append(Paragraph("Products are as specified or an approved equal of the same quality. Colors shown are from the "
-                               "documents; colors listed as TBD require selection before mobilization.", st["small"]))
-        story.append(Spacer(1, 4))
-        data = [_hdr(["Tag", "Surfaces", "Product", "System", "Color", "Sheen"], st)] + [[Paragraph(_x(c), st["cell"]) for c in r] for r in _systems(res)]
-        story.append(_table(data, [50, 80, 112, CW - 50 - 80 - 112 - 92 - 66, 92, 66], st))
+        story.append(Paragraph("Products are as specified or an approved equal of the same quality. Colors are as shown in "
+                               "the documents; colors listed as TBD require selection before mobilization.", st["just"]))
+        data = [_hdr(["Tag", "Surfaces", "Product", "System", "Color", "Sheen"], st)] + [[cell(c) for c in r] for r in _systems(res)]
+        story.append(_table(data, [50, 80, 112, CW - 50 - 80 - 112 - 92 - 60, 92, 60], st))
 
     H1("Inclusions")
     bullets(s.get("inclusions") or ["As listed in the scope of work."])
     H1("Exclusions")
     bullets(s.get("exclusions") or ["Anything not specifically listed in the scope of work."])
     H1("Qualifications and clarifications")
-    quals = list(s.get("qualifications") or [])
-    bullets(quals or ["Price based on the documents listed in this proposal."])
+    bullets(list(s.get("qualifications") or []) or ["Price based on the documents listed in this proposal."])
     if questions:
-        story.append(Paragraph("Open clarifications submitted with this bid. Answers that differ from the documents "
-                               "as we have read them may change the price.", st["h3"]))
+        story.append(Paragraph("Open clarifications submitted with this bid. Answers that differ from the documents as we "
+                               "have read them may change the price.", st["h3"]))
         for q in questions:
-            story.append(Paragraph(_x(q["question"]) + (f" <font color='#6B6B76'>[{_x(q['reference'])}]</font>" if q.get("reference") else ""),
-                                   st["bullet"], bulletText="•"))
+            story.append(Paragraph(_x(q["question"]) + (f" <font color='#555555'>[{_x(q['reference'])}]</font>" if q.get("reference") else ""),
+                                   st["bullet"], bulletText="-"))
     H1("Schedule")
     if pr.get("start_date") or pr.get("duration"):
         story.append(Paragraph(_x(" ".join(x for x in (f"Anticipated start: {pr['start_date']}." if pr.get("start_date") else "",
@@ -449,48 +384,57 @@ def build(rev: dict, questions: list[dict] | None = None, preview: bool = False)
     story.append(Paragraph(_x(f(sec.get("warranty") or "")), st["just"]))
     H1("Insurance and bonds")
     bullets(sec.get("insurance") or [])
+    tm_rows = [r for r in sec.get("tm_rates") or [] if r.get("rate") is not None or r.get("rate_text")]
     if inc.get("include_tm_rates", True) and tm_rows:
         H1("Extra work rates")
-        story.append(Paragraph("Authorized extra work not priced as a lump sum is billed at the following rates.", st["small"]))
-        story.append(Spacer(1, 4))
+        story.append(Paragraph("Authorized extra work not priced as a lump sum or by unit price is billed at the following rates.", st["just"]))
         rows = [_hdr(["Description", "Unit", "Rate"], st)] + [
-            [Paragraph(_x(r["description"]), st["cell"]), Paragraph(_x(r.get("unit") or ""), st["cell"]),
-             Paragraph(_x(r.get("rate_text") or f"${r['rate']:,.2f}"), st["cell"])] for r in tm_rows]
+            [cell(r["description"]), cell(r.get("unit") or ""), cell(r.get("rate_text") or f"${r['rate']:,.2f}")] for r in tm_rows]
         story.append(_table(rows, [CW - 200, 80, 120], st))
 
-    H1("Terms and conditions")
-    for i, term in enumerate(sec.get("terms") or [], 1):
-        story.append(Paragraph(f"<b>{n[0]}.{i}&nbsp;&nbsp;{_x(term.get('title'))}.</b> {_x(f(term.get('text') or ''))}", st["term"]))
+    # ---------------------------------------------------------------- PART B
+    terms = sec.get("terms") or []
+    if terms:
+        story.append(PageBreak())
+        part("B", "TERMS AND CONDITIONS", "Terms and conditions of the subcontract agreement")
+        for i, term in enumerate(terms, 1):
+            paras = [x.strip() for x in f(term.get("text") or "").split("\n\n") if x.strip()] or [""]
+            head = f"<b>Article {i}. {_x(term.get('title'))}.</b>&nbsp; "
+            story.append(Paragraph(head + _x(paras[0]), st["term"]))
+            for extra in paras[1:]:
+                story.append(Paragraph(_x(extra), st["term"]))
 
-    # ---------------------------------------------------------------- acceptance
-    story.append(PageBreak())
-    n[0] += 1
-    story.append(Paragraph(f"<font color='#C8102E'>{n[0]}.</font>&nbsp;&nbsp;Acceptance", st["h1"]))
+    # ---------------------------------------------------------------- PART C
+    story.append(CondPageBreak(470))
+    story.append(Spacer(1, 18))
+    part("C", "ACCEPTANCE", "Acceptance and signatures")
     story.append(Paragraph(_x(f(sec.get("acceptance_text") or "")), st["just"]))
-    sel = [[Paragraph("<b>Base bid</b>", st["cell"]), Paragraph(f"${t['final_price']:,.2f}", st["cell"]), Paragraph("Accepted  [   ]", st["cell"])]]
+    story.append(Spacer(1, 4))
+    sel = [_hdr(["Item", "Amount", "Accepted"], st),
+           [cell("Base bid", True), cell(f"${t['final_price']:,.2f}"), cell("Included")]]
     for a in res["alternates"]:
         amt = a["net_price"]
-        sel.append([Paragraph(f"<b>{_x(a['alternate'])}</b>", st["cell"]), Paragraph(f"{'Add' if amt >= 0 else 'Deduct'} ${abs(amt):,.2f}", st["cell"]),
-                    Paragraph("Accepted  [   ]", st["cell"])])
-    sel.append([Paragraph("<b>Total contract amount</b>", st["cell"]), Paragraph("$ ______________________", st["cell"]), Paragraph("", st["cell"])])
-    story.append(_table(sel, [CW - 260, 140, 120], st, zebra=False, head=False))
-    story.append(Spacer(1, 22))
+        sel.append([cell(f"Alternate {a['alternate']}", True), cell(f"{'Add' if amt >= 0 else 'Deduct'} ${abs(amt):,.2f}"),
+                    cell("[   ] Yes     [   ] No")])
+    sel.append([cell("Total Contract Sum", True), cell("$ ______________________"), cell("")])
+    story.append(_table(sel, [CW - 270, 150, 120], st, box=True))
+    story.append(Spacer(1, 26))
 
-    def block(title, org, name="", ttl=""):
-        lines = [Paragraph(f"<b>{_x(title)}</b>", st["body"]), Paragraph(_x(org or ""), st["body"]), Spacer(1, 26)]
-        for label, val in (("Signature", ""), ("Printed name", name), ("Title", ttl), ("Date", "")):
-            lines.append(Paragraph(f"{label}: " + (f"<u>{_x(val)}</u>" if val else "_" * 34), st["body"]))
-            lines.append(Spacer(1, 10))
+    def block(title_, org, name="", ttl=""):
+        lines = [Paragraph(f"<b>{_x(title_)}</b>", st["body"]), Paragraph(_x(org or "_" * 34), st["body"]), Spacer(1, 28)]
+        for label, val in (("By (signature)", ""), ("Printed name", name), ("Title", ttl), ("Date", "")):
+            lines.append(Paragraph(f"{label}: " + (f"<u>{_x(val)}</u>" if val else "_" * 30), st["body"]))
+            lines.append(Spacer(1, 12))
         return lines
-    sig = Table([[block("Contractor", co["name"], co.get("signer_name"), co.get("signer_title")),
-                  block("Accepted by (Customer)", p.get("gc") or "")]], colWidths=[CW / 2, CW / 2])
+    sig = Table([[block("CONTRACTOR", p.get("gc") or ""), block("SUBCONTRACTOR", co["name"], co.get("signer_name"), co.get("signer_title"))]],
+                colWidths=[CW / 2, CW / 2])
     sig.setStyle(TableStyle([("VALIGN", (0, 0), (-1, -1), "TOP"), ("LEFTPADDING", (0, 0), (-1, -1), 0)]))
     story.append(KeepTogether([sig]))
-    story.append(Spacer(1, 16))
-    story.append(Paragraph(f"Please sign, initial each page and return this proposal. Prices valid through {_x(vals['valid_until'])}.", st["center"]))
+    story.append(Spacer(1, 14))
+    story.append(Paragraph(f"Please sign, initial each page and return all pages. Prices valid through {_x(vals['valid_until'])}.", st["center"]))
 
-    doc.build(story, onFirstPage=cover, onLaterPages=lambda c, d: None,
-              canvasmaker=lambda *a, **k: _Numbered(*a, footer=footer, **k))
+    doc.build(story, onFirstPage=letterhead, onLaterPages=lambda c, d: None,
+              canvasmaker=lambda *a, **k: _Numbered(*a, footer=page_frame, **k))
     return buf.getvalue()
 
 

@@ -122,7 +122,7 @@ function Shell() {
             {tab === "Documents" && <Documents pid={pid!} health={health} jump={jump} onJump={onJump} />}
             {tab === "Paint Scope" && <Scope pid={pid!} health={health} onJump={onJump} />}
             {tab === "Takeoff" && <Takeoff pid={pid!} onJump={onJump} />}
-            {tab === "Estimate" && <Estimate pid={pid!} />}
+            {tab === "Estimate" && <Estimate pid={pid!} goTab={(t: Tab) => go(pid, t)} />}
             {tab === "Proposal" && <Proposal pid={pid!} goTab={(t: Tab) => go(pid, t)} />}
           </main>
         </>

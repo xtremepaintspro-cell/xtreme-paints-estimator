@@ -153,6 +153,7 @@ def run(client, out_dir: Path | None = None, log=print) -> dict:
     est1 = ok(client.get(f"/api/projects/{pid}/estimate"))
     log(f"        Live price ${est0['totals']['final_price']:,.2f} -> ${est1['totals']['final_price']:,.2f} after supplier quote (recalculated)")
     settings = ok(client.get(f"/api/projects/{pid}/estimate-settings"))
+    settings["price_method"] = "cost"   # the walkthrough checks the full labor + material build-up
     settings["allowances"] = [{"description": "Touch-up after other trades (owner-directed)", "amount": 1500}]
     ok(client.put(f"/api/projects/{pid}/estimate-settings", json=settings))
     est = ok(client.get(f"/api/projects/{pid}/estimate"))

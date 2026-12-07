@@ -51,3 +51,23 @@ def test_logo_upload(client):
     for evil in ("/%2E%2E/%2E%2E/backend/app/main.py", "/..%2F..%2Fbackend%2Fapp%2Fmain.py"):
         r = client.get(evil)
         assert b"FastAPI" not in r.content
+
+
+def test_contract_articles_and_old_default_upgrade(client, walkthrough):
+    import json
+    from app import db, proposal
+    old = json.loads(proposal._OLD_DEFAULTS.read_text())
+    # a company that saved the template before the contract was expanded, with one section changed by hand
+    db.execute("DELETE FROM app_settings WHERE key='proposal_template'")
+    proposal._put("proposal_template", {**old, "warranty": "Our own warranty."})
+    t = client.get("/api/proposal-template").json()["template"]
+    assert t["warranty"] == "Our own warranty."                       # edited by the company: kept
+    assert t["terms"] == proposal.DEFAULT_TEMPLATE["terms"]           # untouched: follows the new contract
+    assert t["governing_state"] == "Florida"
+    pid = walkthrough["project_id"]
+    client.put(f"/api/projects/{pid}/proposal", json={"overrides": {}})
+    text = _text(client.get(f"/api/projects/{pid}/proposal-preview.pdf").content)
+    for needle in ("PART A", "PART B", "PART C", "Article 1. Parties and contract documents", "Article 16. Indemnification",
+                   "PCA Industry Standard P4", "Section 725.06", "Chapter 713", "the State of Florida", "SUBCONTRACTOR"):
+        assert needle in text, needle
+    client.post("/api/proposal-template/reset")

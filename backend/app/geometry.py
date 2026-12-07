@@ -221,8 +221,6 @@ def compute(m: dict, cal: dict | None) -> dict:
             ov = overrides[i] if i < len(overrides) and isinstance(overrides[i], dict) else None
             if ov and ov.get("height_ft") not in (None, ""):
                 sh, src, basis = float(ov["height_ft"]), (ov.get("source") or "").strip(), ov.get("basis") or "explicit"
-                if not src:
-                    problems.append(f"Segment {i + 1} height needs a source sheet or allowance reason.")
             elif h is not None:
                 sh, src, basis = float(h), "", "default"
             else:
@@ -232,7 +230,7 @@ def compute(m: dict, cal: dict | None) -> dict:
                 total += L * sh
         out["segments"] = segs
         if missing:
-            problems.append("Wall height is missing. Enter a verified height (and its source) or mark it as an estimator allowance.")
+            problems.append("Wall height is missing. Enter the wall height (from the plans if shown, otherwise your own).")
         else:
             out["quantity"] = round(total - ded, 2)
     elif kind in ("ceiling_area", "area"):

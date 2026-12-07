@@ -19,6 +19,10 @@ CENT = D("0.01")
 
 DEFAULT_SETTINGS = {
     "bid_type": "standard",            # standard | labor_only | material_by_owner | material_by_gc
+    "price_method": "unit",            # unit: quantity x your unit price ($/SF, $/EA, $/LF) | cost: labor + material build-up
+    "unit_rates": {k: None for k in ("wall", "ceiling", "door", "frame", "trim", "exterior_wall", "exposed_structure", "specialty")},
+    "line_rates": {},                  # {measurement_id: rate} overrides the unit rate for one line
+    "default_coverage_sf_per_gal": 350.0,   # gallons estimate when no price-book product is selected
     "pricing_mode": "markup",          # markup | margin
     "markup_pct": 20.0,
     "target_margin_pct": 18.0,
@@ -66,9 +70,31 @@ def qty(x, places="0.01") -> Decimal:
     return D(str(x)).quantize(D(places), rounding=ROUND_HALF_UP)
 
 
+def default_unit_rates() -> dict:
+    """Company-wide unit prices: new projects start with these."""
+    row = db.q1("SELECT data FROM app_settings WHERE key='unit_rates'")
+    out = copy.deepcopy(DEFAULT_SETTINGS["unit_rates"])
+    if row and isinstance(row["data"], dict):
+        out.update({k: v for k, v in row["data"].items() if k in out})
+    return out
+
+
+def save_default_unit_rates(rates: dict) -> dict:
+    cur = default_unit_rates()
+    for k, v in (rates or {}).items():
+        if k in cur:
+            cur[k] = None if v in (None, "") else float(v)
+    if db.q1("SELECT 1 FROM app_settings WHERE key='unit_rates'"):
+        db.execute("UPDATE app_settings SET data=? WHERE key='unit_rates'", (json.dumps(cur),))
+    else:
+        db.execute("INSERT INTO app_settings (key, data) VALUES ('unit_rates', ?)", (json.dumps(cur),))
+    return cur
+
+
 def get_settings(project_id: int) -> dict:
     row = db.q1("SELECT data FROM estimate_settings WHERE project_id=?", (project_id,))
     s = copy.deepcopy(DEFAULT_SETTINGS)
+    s["unit_rates"] = default_unit_rates()
     if row:
         s.update(row["data"])
     return s
@@ -250,9 +276,13 @@ def compute(inputs: dict) -> dict:
                 continue
             mat = mats.get(code or "")
             if not mat:
-                msg = f"{ln['label']}: no price-book product selected for {kind} ({ln['primer'] if kind == 'primer' else ln['product']})."
-                cl["warnings"].append(msg)
-                warnings.append(msg)
+                cov = D(str(s.get("default_coverage_sf_per_gal") or 350))
+                cl[f"{kind}_gal"] = float(qty(sf * n / cov * (1 + waste), "0.001"))
+                cl["gal_estimated"] = True       # typical coverage, no product picked: quantity only, not priced
+                if s.get("price_method") == "cost":
+                    msg = f"{ln['label']}: no price-book product selected for {kind} ({ln['primer'] if kind == 'primer' else ln['product']})."
+                    cl["warnings"].append(msg)
+                    warnings.append(msg)
                 continue
             gal = sf * n / D(str(mat["coverage"])) * (1 + waste)
             cl[f"{kind}_gal"] = float(qty(gal, "0.001"))
@@ -263,7 +293,7 @@ def compute(inputs: dict) -> dict:
                 continue
             r = prod.get((act, ln["surface"]))
             if not r:
-                if act in ("prep", "prime", "finish"):
+                if act in ("prep", "prime", "finish") and s.get("price_method") == "cost":
                     msg = f"{ln['label']}: no production rate for {act} on {ln['surface']}."
                     cl["warnings"].append(msg)
                     warnings.append(msg)
@@ -286,7 +316,7 @@ def compute(inputs: dict) -> dict:
             for kind in ("primer", "finish"):
                 gal = cl[f"{kind}_gal"]
                 code = cl[f"{kind}_code"]
-                if not gal or code not in mats:
+                if not gal or code not in mats or cl.get("gal_estimated") and code not in mats:
                     continue
                 if kind == "primer":
                     key = (code, "", "")
@@ -400,6 +430,36 @@ def compute(inputs: dict) -> dict:
                      "detail": add, "replaced_detail": ded,
                      "calc": f"{alt} = price of alternate work ${add['price']:,.2f}" + (f" - price of base work it replaces ${ded['price']:,.2f}" if ded else "") + f" = ${float(net):,.2f}"})
 
+    # ---------------- unit pricing: quantity x your price per SF / EA / LF
+    unit_mode = s.get("price_method", "unit") == "unit"
+    rates = s.get("unit_rates") or {}
+    line_rates = {str(k): v for k, v in (s.get("line_rates") or {}).items() if v not in (None, "")}
+    missing_rates = set()
+    for cl in calc_lines:
+        r = line_rates.get(str(cl["measurement_id"]))
+        src = "line"
+        if r is None:
+            r, src = rates.get(cl["surface"]), "surface"
+        cl["unit_rate"] = float(r) if r not in (None, "") else None
+        cl["unit_rate_source"] = src if cl["unit_rate"] is not None else ""
+        cl["unit_total"] = float(money(D(str(cl["quantity"] or 0)) * D(str(cl["unit_rate"])))) if cl["unit_rate"] is not None else 0.0
+        if cl["unit_rate"] is None:
+            missing_rates.add(f"{cl['surface'].replace('_', ' ')} ({cl['unit']})")
+    unit_base = sum(D(str(cl["unit_total"])) for cl in base_lines)
+    if unit_mode:
+        for m in sorted(missing_rates):
+            warnings.append(f"No unit price for {m}: enter it in Estimate > Takeoff & unit prices.")
+        by = {cl["measurement_id"]: cl for cl in calc_lines}
+        for a in alts:
+            a_lines = [cl for cl in calc_lines if cl["alternate"] == a["alternate"]]
+            keys = {k for cl in a_lines for k in cl["alt_replaces"]}
+            add_u = sum(D(str(cl["unit_total"])) for cl in a_lines)
+            ded_u = sum(D(str(cl["unit_total"])) for cl in base_lines if cl["extract_key"] in keys)
+            a.update(add_price=float(add_u), replaced_price=float(ded_u), net_price=float(money(add_u - ded_u)),
+                     calc=f"{a['alternate']} = alternate work at unit prices ${float(add_u):,.2f}" +
+                          (f" - base work it replaces ${float(ded_u):,.2f}" if ded_u else "") + f" = ${float(add_u - ded_u):,.2f}")
+        base["price"] = float(money(unit_base))
+
     allowances = [{"description": a.get("description", ""), "amount": float(money(a.get("amount") or 0))} for a in s.get("allowances", [])]
     allow_total = sum(D(str(a["amount"])) for a in allowances)
     subtotal = D(str(base["price"])) + allow_total
@@ -411,7 +471,19 @@ def compute(inputs: dict) -> dict:
     eff_margin = (profit / D(str(base["price"])) * 100) if base["price"] else D("0")
     eff_markup = (profit / D(str(base["cost"])) * 100) if base["cost"] else D("0")
 
-    steps = [
+    unit_steps = []
+    if unit_mode:
+        groups: dict[tuple, list] = {}
+        for cl in base_lines:
+            groups.setdefault((cl["surface"], cl["unit"], cl["unit_rate"]), []).append(cl)
+        for (surf, unit, rate), cls in sorted(groups.items(), key=lambda kv: (kv[0][0], kv[0][1], kv[0][2] or 0)):
+            q = sum(D(str(c["quantity"] or 0)) for c in cls)
+            tot = sum(D(str(c["unit_total"])) for c in cls)
+            rate_txt = f"${rate:,.2f}/{unit}" if rate is not None else "NO PRICE"
+            unit_steps.append((f"{surf.replace('_', ' ').title()}: {float(q):,.0f} {unit} x {rate_txt} ({len(cls)} line{'s' if len(cls) != 1 else ''})", float(tot)))
+        unit_steps.append(("= Unit-price subtotal", float(unit_base)))
+    steps = unit_steps if unit_mode else []
+    steps += [] if unit_mode else [
         ("Paint materials (primer + finish, rounded to packages)" + ("" if paint_by_us else f" - EXCLUDED: {bid_type.replace('_', ' ')}"), base["paint_cost"]),
         ("Sundries / consumables" + ("" if sundries_by_us else " - EXCLUDED: labor only"), base["sundry_cost"]),
         (f"Sales tax {s['tax_pct']}% on ${base['tax_base']:,.2f} ({s['tax_applies_to'].replace('_', ' ')})", base["tax"]),
@@ -425,11 +497,14 @@ def compute(inputs: dict) -> dict:
         (f"Contingency {s['contingency_pct']}% x (direct + overhead)", base["contingency"]),
         ("= Total cost", base["cost"]),
     ]
-    if s["pricing_mode"] == "markup":
+    if unit_mode:
+        pass
+    elif s["pricing_mode"] == "markup":
         steps.append((f"Price = cost x (1 + {s['markup_pct']}% markup)", base["price_markup"]))
     else:
         steps.append((f"Price = cost / (1 - {s['target_margin_pct']}% target gross margin)", base["price_margin"]))
-    steps.append((f"Profit (price - cost); gross margin {float(eff_margin):.2f}%, markup on cost {float(eff_markup):.2f}%", float(money(profit))))
+    if not unit_mode:
+        steps.append((f"Profit (price - cost); gross margin {float(eff_margin):.2f}%, markup on cost {float(eff_markup):.2f}%", float(money(profit))))
     for a in allowances:
         steps.append((f"Allowance: {a['description']}", a["amount"]))
     if final_override:
@@ -443,7 +518,9 @@ def compute(inputs: dict) -> dict:
                    "allowances": float(allow_total), "final_price": float(final), "profit": float(money(profit)),
                    "gross_margin_pct": float(qty(eff_margin)), "markup_on_cost_pct": float(qty(eff_markup)),
                    "price_if_markup": base["price_markup"], "price_if_margin": base["price_margin"],
-                   "labor_hours": base["hours"], "pricing_mode": s["pricing_mode"], "bid_type": bid_type},
+                   "labor_hours": base["hours"], "pricing_mode": s["pricing_mode"], "bid_type": bid_type,
+                   "price_method": "unit" if unit_mode else "cost", "unit_subtotal": float(money(unit_base)),
+                   "gallons": float(qty(sum(D(str(cl["primer_gal"])) + D(str(cl["finish_gal"])) for cl in base_lines), "0.1"))},
         "steps": [{"label": l, "amount": float(money(a))} for l, a in steps],
         "warnings": sorted(set(warnings)),
         "overrides_applied": [o for o in s.get("overrides", []) if (o.get("reason") or "").strip()],

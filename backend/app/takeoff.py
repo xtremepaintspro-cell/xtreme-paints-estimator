@@ -127,9 +127,19 @@ def _label(si: dict) -> str:
     return f"{where} {si['surface'].replace('_', ' ')}{el} {si['finish_tag']}{' ' + si['alternate'] if si['alternate'] else ''}".strip()
 
 
+def _height_defaults(data: dict) -> dict:
+    """A height the estimator types is final: no source needed (it is recorded as entered by the estimator)."""
+    if data.get("height_ft") not in (None, ""):
+        if not data.get("height_basis"):
+            data["height_basis"] = "explicit"
+        if not (data.get("height_source") or "").strip():
+            data["height_source"] = "Entered by estimator"
+    return data
+
+
 def create_measurement(project_id: int, data: dict) -> dict:
     data = {k: v for k, v in data.items() if k in MEAS_FIELDS}
-    data = _defaults_from_scope(data)
+    data = _height_defaults(_defaults_from_scope(data))
     data.setdefault("measure_kind", "area")
     if data.get("page_id"):
         p = page_row(data["page_id"])
@@ -146,6 +156,10 @@ def update_measurement(mid: int, data: dict) -> dict:
     data = {k: v for k, v in data.items() if k in MEAS_FIELDS}
     if data.get("scope_item_id") and data["scope_item_id"] != m["scope_item_id"]:
         data = _defaults_from_scope({**data})
+    if "height_ft" in data and data.get("height_ft") not in (None, "") and data["height_ft"] != m["height_ft"] \
+            and not (data.get("height_source") or "").strip():
+        data["height_source"] = ""
+    data = _height_defaults(data) if "height_ft" in data else data
     if m["status"] == "approved" and any(k in QTY_FIELDS and data[k] != m[k] for k in data):
         data["status"] = "draft"
         data["approved_at"] = None
@@ -175,8 +189,6 @@ def approve(mid: int, duplicate_ok_reason: str | None = None) -> dict:
             errors.append("This page is a duplicate copy of another sheet; measure on the original.")
     if m["basis"] in ("explicit", "allowance") and not (m["basis_note"] or "").strip():
         errors.append("Explicit and allowance quantities need a source or reason.")
-    if m["measure_kind"] == "wall_area" and m["height_basis"] == "allowance" and not (m["height_source"] or "").strip():
-        errors.append("An allowance wall height needs a reason.")
     if errors:
         raise TakeoffError(" ".join(errors))
     dups = duplicate_check(m)

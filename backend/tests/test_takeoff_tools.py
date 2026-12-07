@@ -35,9 +35,10 @@ def test_segment_heights_override_default_height():
     assert r["quantity"] == pytest.approx(10 * 14 + 5 * 9)
     assert [s["basis"] for s in r["segments"]] == ["explicit", "default"]
     assert not r["problems"]
-    # an override without a source is not accepted
-    bad = {**base, "segment_heights": [{"height_ft": 14, "basis": "explicit", "source": ""}]}
-    assert any("Segment 1" in p for p in geometry.compute(bad, cal)["problems"])
+    # a height the estimator types is final: no source needed
+    typed = {**base, "segment_heights": [{"height_ft": 14, "basis": "explicit", "source": ""}]}
+    r = geometry.compute(typed, cal)
+    assert not r["problems"] and r["quantity"] == pytest.approx(10 * 14 + 5 * 9)
     # no default height: only fully overridden runs get a quantity
     part = {**base, "height_ft": None, "segment_heights": [{"height_ft": 14, "source": "A-301"}]}
     r = geometry.compute(part, cal)
@@ -127,3 +128,42 @@ def test_whole_room_and_doors_in_one_step(client, walkthrough):
         client.delete(f"/api/measurements/{i}")
     for i in out["scope_created"]:
         client.delete(f"/api/scope/{i}")
+
+
+def test_unit_price_estimate(client, walkthrough):
+    pid = walkthrough["project_id"]
+    s = client.get(f"/api/projects/{pid}/estimate-settings").json()
+    cost_price = client.get(f"/api/projects/{pid}/estimate").json()["totals"]["final_price"]
+    s.update(price_method="unit", unit_rates={**s["unit_rates"], "wall": 1.0, "ceiling": None})
+    client.put(f"/api/projects/{pid}/estimate-settings", json=s)
+    est = client.get(f"/api/projects/{pid}/estimate").json()
+    base = [l for l in est["lines"] if not l["alternate"]]
+    walls = sum(l["quantity"] for l in base if l["surface"] == "wall")
+    allow = sum(a["amount"] for a in est["allowances"])
+    assert est["totals"]["price_method"] == "unit"
+    assert est["totals"]["final_price"] == pytest.approx(round(walls, 2) + allow, abs=0.05)
+    assert any("No unit price for ceiling" in w for w in est["warnings"])
+    assert all(l["finish_gal"] > 0 for l in base if l["finish_coats"])     # gallons always estimated
+    # one line priced differently
+    wl = next(l for l in base if l["surface"] == "wall")
+    s["line_rates"] = {str(wl["measurement_id"]): 3.0}
+    client.put(f"/api/projects/{pid}/estimate-settings", json=s)
+    est2 = client.get(f"/api/projects/{pid}/estimate").json()
+    assert est2["totals"]["final_price"] == pytest.approx(est["totals"]["final_price"] + wl["quantity"] * 2, abs=0.05)
+    # back to the cost build-up for the other tests
+    s.update(price_method="cost", line_rates={})
+    client.put(f"/api/projects/{pid}/estimate-settings", json=s)
+    assert client.get(f"/api/projects/{pid}/estimate").json()["totals"]["final_price"] == pytest.approx(cost_price)
+
+
+def test_typed_wall_height_is_final(client, walkthrough):
+    pid = walkthrough["project_id"]
+    page = next(p for p in walkthrough["pages"] if p["sheet_number"] == "A-101" and not p["superseded_by"])
+    si = client.post(f"/api/projects/{pid}/scope", json={"surface": "wall", "room_number": "777"}).json()
+    m = client.post(f"/api/projects/{pid}/measurements", json={"page_id": page["id"], "scope_item_id": si["id"], "tool": "polyline",
+                                                               "points": [[100, 100], [190, 100]], "height_ft": 10}).json()
+    assert m["problems"] == [] and m["quantity"] == pytest.approx(100, abs=0.5) and m["height_source"] == "Entered by estimator"
+    r = client.post(f"/api/projects/{pid}/approve-ready").json()
+    assert m["id"] in r["approved"]
+    client.delete(f"/api/measurements/{m['id']}")
+    client.delete(f"/api/scope/{si['id']}")
