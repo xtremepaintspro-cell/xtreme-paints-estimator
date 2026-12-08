@@ -117,13 +117,14 @@ def save_settings(project_id: int, data: dict) -> dict:
 
 # ------------------------------------------------------------------ inputs snapshot
 
-def build_inputs(project_id: int) -> dict:
+def build_inputs(project_id: int, statuses: tuple = ("approved",)) -> dict:
     proj = db.get("projects", project_id)
     settings = get_settings(project_id)
     items = {s["id"]: s for s in db.q("SELECT * FROM scope_items WHERE project_id=?", (project_id,))}
     by_key = {s["extract_key"]: s for s in items.values() if s["extract_key"]}
     meas = db.q("""SELECT m.*, p.sheet_number, p.pdf_page_number FROM measurements m LEFT JOIN pages p ON p.id=m.page_id
-                   WHERE m.project_id=? AND m.status='approved' ORDER BY m.id""", (project_id,))
+                   WHERE m.project_id=? AND m.status IN (%s) ORDER BY m.id""" % ",".join("?" * len(statuses)),
+                (project_id, *statuses))
     lines = []
     measured_items = set()
     for m in meas:

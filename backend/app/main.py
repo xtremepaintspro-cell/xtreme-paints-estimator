@@ -9,7 +9,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 
-from . import ai, analysis, db, estimate, exports, geometry, ingest, ocr, pricebook, proposal, sample_package, scope_extract, takeoff
+from . import ai, analysis, autoquote, db, estimate, exports, geometry, ingest, ocr, pricebook, proposal, sample_package, scope_extract, takeoff
 from .classify import GROUP_LABELS
 
 from contextlib import asynccontextmanager
@@ -608,6 +608,41 @@ def approve_ready(pid: int):
         except takeoff.TakeoffError as e:
             skipped.append({"id": m["id"], "label": m["label"], "why": str(e)[:200]})
     return {"approved": ok, "skipped": skipped}
+
+
+@app.get("/api/projects/{pid}/auto-quote")
+def get_auto_quote(pid: int):
+    return {"quote": autoquote.last(pid), "learned": autoquote.learned_factor(),
+            "result": next((h for h in autoquote.history() if h.get("project_id") == pid), None)}
+
+
+@app.post("/api/projects/{pid}/auto-quote")
+def run_auto_quote(pid: int, body: dict | None = None):
+    try:
+        return autoquote.run(pid, read_plans=bool((body or {}).get("read_plans")))
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+
+
+@app.post("/api/projects/{pid}/auto-quote/use-prices")
+def auto_quote_use_prices(pid: int):
+    """Copy the prices the auto quote used into this project's unit prices (only where the project has none)."""
+    s = estimate.get_settings(pid)
+    rates, _ = autoquote._rates(s)
+    cur = dict(s.get("unit_rates") or {})
+    for k, v in rates.items():
+        if cur.get(k) in (None, ""):
+            cur[k] = v
+    return estimate.save_settings(pid, {"unit_rates": cur})
+
+
+@app.post("/api/projects/{pid}/bid-result")
+def bid_result(pid: int, body: dict):
+    try:
+        fp = body.get("final_price")
+        return autoquote.record_result(pid, body.get("outcome", ""), float(fp) if fp not in (None, "") else None)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
 
 
 @app.put("/api/projects/{pid}/estimate-settings")

@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import { api, Row, money, num } from "../api";
 import { Badge, useUI } from "../components/ui";
 import EstimateTakeoff from "./EstimateTakeoff";
+import AutoQuote from "./AutoQuote";
 
 const PB_TYPES = ["material", "sundry", "labor_rate", "production", "equipment"];
 
@@ -10,7 +11,7 @@ export default function Estimate({ pid, goTab }: { pid: number; goTab?: (t: any)
   const [s, setS] = useState<Row | null>(null);
   const [est, setEst] = useState<Row | null>(null);
   const [pb, setPb] = useState<Row[]>([]);
-  const [view, setView] = useState<"takeoff" | "summary" | "lines" | "materials" | "settings" | "pricebook">("takeoff");
+  const [view, setView] = useState<"auto" | "takeoff" | "summary" | "lines" | "materials" | "settings" | "pricebook">("takeoff");
   const [dirty, setDirty] = useState(false);
   const [pbType, setPbType] = useState("material");
 
@@ -40,14 +41,15 @@ export default function Estimate({ pid, goTab }: { pid: number; goTab?: (t: any)
   return (
     <>
       <div className="row" style={{ marginBottom: 12 }}>
-        {(["takeoff", "summary", "lines", "materials", "settings", "pricebook"] as const).map((v) => (
-          <button key={v} className={view === v ? "on" : ""} onClick={() => { setView(v); if (v !== "takeoff") { api.get(`/projects/${pid}/estimate-settings`).then(setS); loadEst(); } }}>
-            {{ takeoff: "Takeoff & unit prices", summary: t.price_method === "unit" ? "Cost check" : "Summary", lines: `Line items (${est.lines.length})`, materials: "Material order", settings: "Rates & markups", pricebook: "Price book" }[v]}</button>
+        {(["auto", "takeoff", "summary", "lines", "materials", "settings", "pricebook"] as const).map((v) => (
+          <button key={v} className={view === v ? "on" : ""} onClick={() => { setView(v); if (v !== "takeoff" && v !== "auto") { api.get(`/projects/${pid}/estimate-settings`).then(setS); loadEst(); } }}>
+            {{ auto: "Auto quote", takeoff: "Takeoff & unit prices", summary: t.price_method === "unit" ? "Cost check" : "Summary", lines: `Line items (${est.lines.length})`, materials: "Material order", settings: "Rates & markups", pricebook: "Price book" }[v]}</button>
         ))}
         <span style={{ flex: 1 }} />
         <span className="big">{money(t.final_price)}</span>
       </div>
-      {est.warnings.length > 0 && view !== "takeoff" && <div className="card">{est.warnings.map((w: string, i: number) => <div key={i} className="notice warning small">{w}</div>)}</div>}
+      {est.warnings.length > 0 && view !== "takeoff" && view !== "auto" && <div className="card">{est.warnings.map((w: string, i: number) => <div key={i} className="notice warning small">{w}</div>)}</div>}
+      {view === "auto" && <AutoQuote pid={pid} current={t.final_price} goView={(v) => { setView(v); loadEst(); }} />}
       {view === "takeoff" && <EstimateTakeoff pid={pid} goTab={goTab} onChanged={() => { loadEst(); api.get(`/projects/${pid}/estimate-settings`).then(setS); }} />}
 
       {view === "summary" && (
