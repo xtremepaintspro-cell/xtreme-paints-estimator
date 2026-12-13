@@ -25,7 +25,7 @@ async function buildPdf(){
     const bw=(W-2*M-24)/3;p.colors.forEach((col,zi)=>{const x=M+zi*(bw+12);doc.setFillColor(...hexRgb(col.hex));doc.setDrawColor(200,195,188);doc.rect(x,yy,bw,56,'FD');font('normal',9,GRY);T(ZN[zi].toUpperCase(),x,yy+72);font('bold',12,BLK);T(col.n,x,yy+87);font('normal',11,BLK);T(col.name,x,yy+101)});
     yy+=118;if(g.length)grid(g,M,yy,W-2*M,H-yy-82);
     font('italic',8,GRY);T('AI color concept. Actual color may vary by screen and printer; final colors are confirmed with Sherwin-Williams color chips.',M,H-58)})});
-  const wrap=(x,w)=>doc.splitTextToSize(pt2(x),w),W2=W-2*M;
+  const wrap=(x,w,sz=10.5)=>{doc.setFont('helvetica','normal');doc.setFontSize(sz);return doc.splitTextToSize(pt2(x),w)},W2=W-2*M;
   const need=(h,title)=>{if(y+h>H-62)y=head(title+' (cont.)')};
   const inc=J.scope.items.filter(i=>i.s==='in'&&i.t.trim()),exc=J.scope.items.filter(i=>i.s==='out'&&i.t.trim());
   /* scope of work page */
@@ -39,7 +39,7 @@ async function buildPdf(){
   box('Not included',exc,'out','No exclusions listed.');
   need(24,'Scope of work');font('italic',9.5,GRY);T('Any work not listed as included is not part of this proposal. Additional work is handled as a written change order.',M,y);y+=26;
   need(40+J.palettes.length*30,'Scope of work');font('bold',11.5,BLK);T('Paint and colors (Sherwin-Williams)',M,y);y+=8;
-  J.palettes.forEach((p,i)=>{const ls=wrap('Option '+LET[i]+', '+p.name+': '+p.colors.map((x,z)=>ZN[z]+' '+x.n+' '+x.name).join('  |  '),W2-84),rh=Math.max(28,ls.length*13+13);need(rh,'Scope of work');doc.setDrawColor(208,203,196);doc.setLineWidth(.6);doc.rect(M,y,W2,rh);
+  J.palettes.forEach((p,i)=>{const ls=wrap('Option '+LET[i]+', '+p.name+': '+p.colors.map((x,z)=>ZN[z]+' '+x.n+' '+x.name).join('  |  '),W2-84,10),rh=Math.max(28,ls.length*13+13);need(rh,'Scope of work');doc.setDrawColor(208,203,196);doc.setLineWidth(.6);doc.rect(M,y,W2,rh);
     p.colors.forEach((col,z)=>{doc.setFillColor(...hexRgb(col.hex));doc.setDrawColor(170,165,158);doc.rect(M+10+z*18,y+rh/2-7,14,14,'FD')});font('normal',10,BLK);doc.text(ls,M+74,y+(rh-ls.length*13)/2+10);y+=rh});y+=20;
   if(J.scope.notes.trim()){const ls=wrap(J.scope.notes,W2-24);need(ls.length*13+40,'Scope of work');font('bold',11.5,BLK);T('Notes',M,y);y+=8;doc.setDrawColor(208,203,196);doc.rect(M,y,W2,ls.length*13+16);font('normal',10.5,BLK);doc.text(ls,M+12,y+16);y+=ls.length*13+30}
   /* estimate page */
@@ -52,17 +52,17 @@ async function buildPdf(){
   const tl=(a,b,bold)=>{font(bold?'bold':'normal',bold?15:10.5,BLK);T(a,tx,y);T(b,W-M,y,{align:'right'});y+=bold?24:17};
   tl('Subtotal',money(t.sub));if(t.disc)tl('Discount','-'+money(t.disc));if(num(J.est.tax))tl('Sales tax ('+num(J.est.tax)+'%)',money(t.tax));doc.setDrawColor(...BLK);doc.setLineWidth(.8);doc.line(tx,y-10,W-M,y-10);y+=6;tl('Total',money(t.total),true);
   if(t.dep>0){tl('Deposit due at signing ('+num(J.est.deposit)+'%)',money(t.dep));tl('Balance due at completion',money(t.bal))}
-  y+=14;const note=wrap('This is a free, no-obligation estimate, valid for '+(CO.valid||30)+' days from the date above. Prices are based on the Scope of Work in this proposal.',W2-24);doc.setDrawColor(208,203,196);doc.setLineWidth(.6);doc.rect(M,y,W2,note.length*13+16);font('normal',10,BLK);doc.text(note,M+12,y+16);y+=note.length*13+24;
+  y+=14;const note=wrap('This is a free, no-obligation estimate, valid for '+(CO.valid||30)+' days from the date above. Prices are based on the Scope of Work in this proposal.',W2-24,10);doc.setDrawColor(208,203,196);doc.setLineWidth(.6);doc.rect(M,y,W2,note.length*13+16);font('normal',10,BLK);doc.text(note,M+12,y+16);y+=note.length*13+24;
   /* agreement */
   if(J.incContract!==false){
     const V={company:CO.name,client:c.business||'Client',address:c.address||'the property',total:money(t.total),depositAmt:money(t.dep),depositPct:num(J.est.deposit)+'%',balanceAmt:money(t.bal),balDays:CO.balDays||'7',warranty:CO.warranty||'2 years',county:CO.county||'Hillsborough County, Florida',valid:CO.valid||'30',
       exclusions:exc.length?' Specifically not included: '+exc.map(i=>i.t.trim().replace(/\.$/,'')).join('; ')+'.':'',depositLine:t.dep>0?'A deposit of '+money(t.dep)+' ('+num(J.est.deposit)+'%) is due when this agreement is signed and reserves Client\'s place on the schedule.':'No deposit is required.',depositWord:t.dep>0?' and deposit':''};
     const fill=x=>String(x||'').replace(/\{(\w+)\}/g,(m,k)=>k in V?V[k]:m);
     y=head('Agreement');const intro=wrap('This agreement is made on '+prettyDate(J.date)+' between '+CO.name+' ("Contractor") and '+(c.business||'the client')+(c.contact?', represented by '+c.contact:'')+' ("Client"), for work at '+(c.address||'the property named in this proposal')+'.',W2);font('normal',10.5,BLK);doc.text(intro,M,y);y+=intro.length*14+12;
-    (CO.clauses||CLAUSES).filter(k=>k.t||k.x).forEach((k,i)=>{const ls=wrap(fill(k.x),W2);need(ls.length*13.5+30,'Agreement');font('bold',11,BLK);T((i+1)+'. '+k.t,M,y);y+=15;font('normal',10,BLK);doc.text(ls,M,y);y+=ls.length*13.5+11});
+    (CO.clauses||CLAUSES).filter(k=>k.t||k.x).forEach((k,i)=>{const ls=wrap(fill(k.x),W2,10);need(ls.length*13.5+30,'Agreement');font('bold',11,BLK);T((i+1)+'. '+k.t,M,y);y+=15;font('normal',10,BLK);doc.text(ls,M,y);y+=ls.length*13.5+11});
     need(46,'Agreement');y+=4;font('bold',11,BLK);T('Color option chosen:',M,y);LET.slice(0,Math.max(1,J.palettes.length)).split('').forEach((o,i)=>{const x=M+140+i*80;doc.setDrawColor(...BLK);doc.setLineWidth(1);doc.rect(x,y-10,12,12);if(J.choice===o){doc.setLineWidth(1.4);doc.line(x+2.5,y-4,x+5.5,y-0.5);doc.line(x+5.5,y-0.5,x+10,y-7.5)}font('normal',11,BLK);T('Option '+o,x+18,y)});y+=30;
-    need(200,'Agreement');font('bold',13,BLK);T('Acceptance',M,y);y+=16;const acc=wrap('By signing below, both parties agree to this agreement, the Scope of Work and the Estimate in this proposal.',W2);font('normal',10,BLK);doc.text(acc,M,y);y+=acc.length*13+12;
-    const bw=(W2-16)/2,bh=150;[[c.business||'Client','CLIENT'],[CO.name,'CONTRACTOR']].forEach(([nm,lab],i)=>{const x=M+i*(bw+16);doc.setDrawColor(208,203,196);doc.setLineWidth(.6);doc.rect(x,y,bw,bh);font('bold',9,GRY);T(lab,x+12,y+18);font('bold',11,BLK);T(nm,x+12,y+34);
+    need(200,'Agreement');font('bold',13,BLK);T('Acceptance',M,y);y+=16;const acc=wrap('By signing below, both parties agree to this agreement, the Scope of Work and the Estimate in this proposal.',W2,10);font('normal',10,BLK);doc.text(acc,M,y);y+=acc.length*13+12;
+    const bw=(W2-16)/2,bh=164;[[c.business||'Client','CLIENT'],[CO.name,'CONTRACTOR']].forEach(([nm,lab],i)=>{const x=M+i*(bw+16);doc.setDrawColor(208,203,196);doc.setLineWidth(.6);doc.rect(x,y,bw,bh);font('bold',9,GRY);T(lab,x+12,y+18);font('bold',11,BLK);T(nm,x+12,y+34);
       doc.setDrawColor(...BLK);doc.setLineWidth(.7);[['Name and title',66],['Signature',106],['Date',140]].forEach(([l,ly])=>{doc.line(x+12,y+ly,x+bw-12,y+ly);font('normal',8.5,GRY);T(l,x+12,y+ly+10)})});y+=bh+10}
   const n=doc.getNumberOfPages();for(let i=1;i<=n;i++){doc.setPage(i);doc.setDrawColor(...GOLD);doc.setLineWidth(1);doc.line(M,H-40,W-M,H-40);font('normal',8.5,GRY);T([CO.name,CO.phone,CO.email,CO.web].filter(Boolean).join('  |  '),M,H-26);T('Page '+i+' of '+n,W-M,H-26,{align:'right'});if(CO.tag||CO.lic){font('italic',8.5,GRY);T([CO.tag,CO.lic].filter(Boolean).join('  |  '),M,H-14)}}
   return doc.output('blob')}
