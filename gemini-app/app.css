@@ -97,3 +97,26 @@ ul.plain{list-style:none;margin:0;padding:0}
 #lock input{background:#1b1a19;border-color:#3a3632;color:#fff}
 summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;margin:6px 0 4px}
+.seg button{border:0;border-radius:0;background:var(--card)}
+.seg button[aria-pressed=true]{background:var(--blk);color:#fff}
+.seg.sm button{min-height:36px;font-size:13px;padding:0 10px}
+.erow{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,150px) 44px;grid-template-areas:'d d d' 'l a x' 't t t';gap:6px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+.erow>input{grid-area:d}.erow>.amt{grid-area:a}.erow>.x{grid-area:x}.erow>.link{grid-area:l}.erow>.det{grid-area:t}
+.amt{display:flex;align-items:center;gap:4px;font-weight:700}
+.amt input{text-align:right;font-weight:700}
+.amt input[readonly]{background:transparent;border-color:transparent}
+.link{background:none;border:0;color:var(--red);font-size:14px;min-height:32px;padding:0;justify-self:start;font-weight:600}
+.det{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;align-items:center}
+.det button{grid-column:1/-1}
+.det button{min-height:40px;font-size:13px;padding:0 10px}
+.bigin{font:800 28px 'Barlow Condensed',sans-serif}
+.sitem{grid-template-columns:minmax(0,1fr) auto}
+.sitem .seg{grid-column:1/-1;margin:0}
+.sitem.out textarea{text-decoration:line-through;color:var(--mute)}
+.sitem.off textarea{color:var(--mute)}
+.tick{display:flex;gap:10px;align-items:center;margin-top:12px;font-weight:500}
+.tick input{width:22px;height:22px;accent-color:var(--red)}
+.cl{border-bottom:1px solid var(--line);padding:10px 0;display:grid;gap:6px}
+.cl .row input{flex:1;font-weight:700}
+@media (max-width:560px){.brand h1{font-size:21px}.brand h1 span{display:none}#status{font-size:12px;white-space:normal;max-width:80px;line-height:1.2}.bar{gap:8px;padding:8px 12px}}

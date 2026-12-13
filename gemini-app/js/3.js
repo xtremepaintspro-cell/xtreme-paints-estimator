@@ -25,36 +25,64 @@ async function buildPdf(){
     const bw=(W-2*M-24)/3;p.colors.forEach((col,zi)=>{const x=M+zi*(bw+12);doc.setFillColor(...hexRgb(col.hex));doc.setDrawColor(200,195,188);doc.rect(x,yy,bw,56,'FD');font('normal',9,GRY);T(ZN[zi].toUpperCase(),x,yy+72);font('bold',12,BLK);T(col.n,x,yy+87);font('normal',11,BLK);T(col.name,x,yy+101)});
     yy+=118;if(g.length)grid(g,M,yy,W-2*M,H-yy-82);
     font('italic',8,GRY);T('AI color concept. Actual color may vary by screen and printer; final colors are confirmed with Sherwin-Williams color chips.',M,H-58)})});
-  y=head('Scope of work');const ensure=need=>{if(y+need>H-70)y=head('Scope of work (cont.)')};
-  if(c.address){font('normal',11,GRY);T('Property: '+c.address,M,y);y+=22}
-  const on=J.scope.items.filter(i=>i.on&&i.t.trim());
-  (on.length?on:[{t:'Scope to be confirmed with owner.'}]).forEach(it=>{const ls=doc.splitTextToSize(pt2(it.t),W-2*M-22);ensure(ls.length*15+8);doc.setDrawColor(...RED);doc.setLineWidth(1.2);doc.rect(M,y-9,10,10);font('normal',11,BLK);doc.text(ls,M+20,y);y+=ls.length*15+8});
-  y+=8;ensure(80);font('bold',13,BLK);T('Paint: Sherwin-Williams',M,y);y+=18;font('normal',11,BLK);
-  J.palettes.forEach((p,i)=>{const ls=doc.splitTextToSize(pt2('Option '+LET[i]+' ('+p.name+'): '+p.colors.map((x,z)=>ZN[z]+' '+x.n+' '+x.name).join(', ')),W-2*M);ensure(ls.length*15+4);doc.text(ls,M,y);y+=ls.length*15+4});
-  if(J.scope.notes.trim()){y+=10;ensure(40);font('bold',13,BLK);T('Notes',M,y);y+=18;font('normal',11,BLK);const ls=doc.splitTextToSize(pt2(J.scope.notes),W-2*M);ensure(ls.length*15);doc.text(ls,M,y);y+=ls.length*15}
-  y=head('Estimate');font('normal',10,GRY);T('Estimate no. '+J.id.slice(1,7).toUpperCase()+'   |   '+prettyDate(J.date)+'   |   '+(c.business||''),M,y);y+=20;
-  const cols=[M,M+270,M+330,M+400,W-M];const th=()=>{doc.setFillColor(...BLK);doc.rect(M,y,W-2*M,22,'F');font('bold',10,[255,255,255]);T('Description',M+8,y+15);T('Qty',cols[2]-8,y+15,{align:'right'});T('Unit',cols[2]+6,y+15);T('Rate',cols[4]-90,y+15,{align:'right'});T('Amount',W-M-8,y+15,{align:'right'});y+=22};th();
-  J.est.lines.forEach((l,i)=>{const ls=doc.splitTextToSize(pt2(l.d||'-'),258),rh=Math.max(22,ls.length*13+9);if(y+rh>H-90){y=head('Estimate (cont.)');th()}if(i%2){doc.setFillColor(246,243,238);doc.rect(M,y,W-2*M,rh,'F')}font('normal',10,BLK);doc.text(ls,M+8,y+15);T(String(num(l.qty).toLocaleString()),cols[2]-8,y+15,{align:'right'});T(l.unit,cols[2]+6,y+15);T(money(l.rate),cols[4]-90,y+15,{align:'right'});T(money(num(l.qty)*num(l.rate)),W-M-8,y+15,{align:'right'});y+=rh});
-  if(y>H-260)y=head('Estimate (cont.)');y+=16;const tx=W-M-200;
-  const tl=(a,b,bold)=>{font(bold?'bold':'normal',bold?14:11,BLK);T(a,tx,y);T(b,W-M,y,{align:'right'});y+=bold?22:17};
-  tl('Subtotal',money(t.sub));if(t.disc)tl('Discount','-'+money(t.disc));if(num(J.est.tax))tl('Sales tax ('+num(J.est.tax)+'%)',money(t.tax));doc.setDrawColor(...BLK);doc.setLineWidth(.8);doc.line(tx,y-10,W-M,y-10);y+=4;tl('Total',money(t.total),true);if(num(J.est.deposit))tl('Deposit due ('+num(J.est.deposit)+'%)',money(t.dep));
-  y+=14;font('bold',11,BLK);T('Color option chosen:',M,y);[...LET.slice(0,Math.max(1,J.palettes.length))].forEach((o,i)=>{doc.setDrawColor(...BLK);doc.setLineWidth(1);doc.rect(M+130+i*60,y-10,12,12);font('normal',11,BLK);T('Option '+o,M+147+i*60,y)});y+=24;
-  if(J.est.terms.trim()){font('normal',9.5,GRY);const ls=doc.splitTextToSize(pt2(J.est.terms),W-2*M);doc.text(ls,M,y);y+=ls.length*12+18}
-  if(y>H-120)y=head('Approval');y=Math.max(y+20,H-130);doc.setDrawColor(...BLK);doc.setLineWidth(.8);doc.line(M,y,M+230,y);doc.line(M+260,y,M+380,y);doc.line(M+410,y,W-M,y);font('normal',9,GRY);T('Client signature',M,y+12);T('Date',M+260,y+12);T(CO.name+' representative',M+410,y+12);
+  const wrap=(x,w)=>doc.splitTextToSize(pt2(x),w),W2=W-2*M;
+  const need=(h,title)=>{if(y+h>H-62)y=head(title+' (cont.)')};
+  const inc=J.scope.items.filter(i=>i.s==='in'&&i.t.trim()),exc=J.scope.items.filter(i=>i.s==='out'&&i.t.trim());
+  /* scope of work page */
+  y=head('Scope of work');font('normal',10.5,GRY);T('Prepared for: '+[c.business,c.address].filter(Boolean).join(', '),M,y);y+=24;
+  const box=(title,list,mark,empty)=>{need(50,'Scope of work');font('bold',11.5,BLK);T(title,M,y);y+=8;const real=list.length;
+    (real?list:[{t:empty}]).forEach(it=>{const ls=wrap(it.t,W2-50),rh=Math.max(26,ls.length*13+13);need(rh,'Scope of work');
+      doc.setDrawColor(208,203,196);doc.setLineWidth(.6);doc.rect(M,y,W2,rh);const cy=y+rh/2;doc.setDrawColor(...BLK);doc.setLineWidth(.9);doc.rect(M+12,cy-6,12,12);
+      if(real){doc.setLineWidth(1.4);if(mark==='in'){doc.line(M+14.5,cy,M+17.5,cy+3.5);doc.line(M+17.5,cy+3.5,M+22,cy-3.5)}else{doc.line(M+15,cy-3,M+21,cy+3);doc.line(M+21,cy-3,M+15,cy+3)}}
+      font('normal',10.5,real?BLK:GRY);doc.text(ls,M+36,y+(rh-ls.length*13)/2+10);y+=rh});y+=20};
+  box('Included in this proposal',inc,'in','To be confirmed with the owner.');
+  box('Not included',exc,'out','No exclusions listed.');
+  need(24,'Scope of work');font('italic',9.5,GRY);T('Any work not listed as included is not part of this proposal. Additional work is handled as a written change order.',M,y);y+=26;
+  need(40+J.palettes.length*30,'Scope of work');font('bold',11.5,BLK);T('Paint and colors (Sherwin-Williams)',M,y);y+=8;
+  J.palettes.forEach((p,i)=>{const ls=wrap('Option '+LET[i]+', '+p.name+': '+p.colors.map((x,z)=>ZN[z]+' '+x.n+' '+x.name).join('  |  '),W2-84),rh=Math.max(28,ls.length*13+13);need(rh,'Scope of work');doc.setDrawColor(208,203,196);doc.setLineWidth(.6);doc.rect(M,y,W2,rh);
+    p.colors.forEach((col,z)=>{doc.setFillColor(...hexRgb(col.hex));doc.setDrawColor(170,165,158);doc.rect(M+10+z*18,y+rh/2-7,14,14,'FD')});font('normal',10,BLK);doc.text(ls,M+74,y+(rh-ls.length*13)/2+10);y+=rh});y+=20;
+  if(J.scope.notes.trim()){const ls=wrap(J.scope.notes,W2-24);need(ls.length*13+40,'Scope of work');font('bold',11.5,BLK);T('Notes',M,y);y+=8;doc.setDrawColor(208,203,196);doc.rect(M,y,W2,ls.length*13+16);font('normal',10.5,BLK);doc.text(ls,M+12,y+16);y+=ls.length*13+30}
+  /* estimate page */
+  y=head('Estimate');doc.setDrawColor(...RED);doc.setLineWidth(1.4);doc.rect(W-M-128,86,128,28);font('bold',13,RED);T('FREE ESTIMATE',W-M-64,105,{align:'center'});
+  font('normal',10,GRY);T('Estimate no. '+J.id.slice(1,7).toUpperCase()+'   |   '+prettyDate(J.date),M,y);y+=14;T('Prepared for: '+[c.business,c.address].filter(Boolean).join(', '),M,y);y+=20;
+  const th=()=>{doc.setFillColor(...BLK);doc.rect(M,y,W2,24,'F');font('bold',10.5,[255,255,255]);T('Description',M+10,y+16);T('Amount',W-M-10,y+16,{align:'right'});y+=24};th();
+  const rows=J.est.mode==='total'?[{d:J.est.totalDesc||'Complete project per the attached Scope of Work',a:num(J.est.total)}]:J.est.lines.map(l=>({d:l.d||'Item',a:lineAmt(l),sub:l.det?(num(l.qty).toLocaleString()+' '+l.unit+' x '+money(l.rate)):''}));
+  rows.forEach((r,i)=>{const ls=wrap(r.d,W2-150),rh=Math.max(26,ls.length*13+(r.sub?13:0)+13);if(y+rh>H-90){y=head('Estimate (cont.)');th()}doc.setDrawColor(215,210,203);doc.setLineWidth(.6);doc.rect(M,y,W2,rh);font('normal',10.5,BLK);doc.text(ls,M+10,y+17);if(r.sub){font('normal',9,GRY);T(r.sub,M+10,y+17+ls.length*13)}font('bold',10.5,BLK);T(money(r.a),W-M-10,y+17,{align:'right'});y+=rh});
+  if(y>H-250)y=head('Estimate (cont.)');y+=18;const tx=W-M-230;
+  const tl=(a,b,bold)=>{font(bold?'bold':'normal',bold?15:10.5,BLK);T(a,tx,y);T(b,W-M,y,{align:'right'});y+=bold?24:17};
+  tl('Subtotal',money(t.sub));if(t.disc)tl('Discount','-'+money(t.disc));if(num(J.est.tax))tl('Sales tax ('+num(J.est.tax)+'%)',money(t.tax));doc.setDrawColor(...BLK);doc.setLineWidth(.8);doc.line(tx,y-10,W-M,y-10);y+=6;tl('Total',money(t.total),true);
+  if(t.dep>0){tl('Deposit due at signing ('+num(J.est.deposit)+'%)',money(t.dep));tl('Balance due at completion',money(t.bal))}
+  y+=14;const note=wrap('This is a free, no-obligation estimate, valid for '+(CO.valid||30)+' days from the date above. Prices are based on the Scope of Work in this proposal.',W2-24);doc.setDrawColor(208,203,196);doc.setLineWidth(.6);doc.rect(M,y,W2,note.length*13+16);font('normal',10,BLK);doc.text(note,M+12,y+16);y+=note.length*13+24;
+  /* agreement */
+  if(J.incContract!==false){
+    const V={company:CO.name,client:c.business||'Client',address:c.address||'the property',total:money(t.total),depositAmt:money(t.dep),depositPct:num(J.est.deposit)+'%',balanceAmt:money(t.bal),balDays:CO.balDays||'7',warranty:CO.warranty||'2 years',county:CO.county||'Hillsborough County, Florida',valid:CO.valid||'30',
+      exclusions:exc.length?' Specifically not included: '+exc.map(i=>i.t.trim().replace(/\.$/,'')).join('; ')+'.':'',depositLine:t.dep>0?'A deposit of '+money(t.dep)+' ('+num(J.est.deposit)+'%) is due when this agreement is signed and reserves Client\'s place on the schedule.':'No deposit is required.',depositWord:t.dep>0?' and deposit':''};
+    const fill=x=>String(x||'').replace(/\{(\w+)\}/g,(m,k)=>k in V?V[k]:m);
+    y=head('Agreement');const intro=wrap('This agreement is made on '+prettyDate(J.date)+' between '+CO.name+' ("Contractor") and '+(c.business||'the client')+(c.contact?', represented by '+c.contact:'')+' ("Client"), for work at '+(c.address||'the property named in this proposal')+'.',W2);font('normal',10.5,BLK);doc.text(intro,M,y);y+=intro.length*14+12;
+    (CO.clauses||CLAUSES).filter(k=>k.t||k.x).forEach((k,i)=>{const ls=wrap(fill(k.x),W2);need(ls.length*13.5+30,'Agreement');font('bold',11,BLK);T((i+1)+'. '+k.t,M,y);y+=15;font('normal',10,BLK);doc.text(ls,M,y);y+=ls.length*13.5+11});
+    need(46,'Agreement');y+=4;font('bold',11,BLK);T('Color option chosen:',M,y);LET.slice(0,Math.max(1,J.palettes.length)).split('').forEach((o,i)=>{const x=M+140+i*80;doc.setDrawColor(...BLK);doc.setLineWidth(1);doc.rect(x,y-10,12,12);if(J.choice===o){doc.setLineWidth(1.4);doc.line(x+2.5,y-4,x+5.5,y-0.5);doc.line(x+5.5,y-0.5,x+10,y-7.5)}font('normal',11,BLK);T('Option '+o,x+18,y)});y+=30;
+    need(200,'Agreement');font('bold',13,BLK);T('Acceptance',M,y);y+=16;const acc=wrap('By signing below, both parties agree to this agreement, the Scope of Work and the Estimate in this proposal.',W2);font('normal',10,BLK);doc.text(acc,M,y);y+=acc.length*13+12;
+    const bw=(W2-16)/2,bh=150;[[c.business||'Client','CLIENT'],[CO.name,'CONTRACTOR']].forEach(([nm,lab],i)=>{const x=M+i*(bw+16);doc.setDrawColor(208,203,196);doc.setLineWidth(.6);doc.rect(x,y,bw,bh);font('bold',9,GRY);T(lab,x+12,y+18);font('bold',11,BLK);T(nm,x+12,y+34);
+      doc.setDrawColor(...BLK);doc.setLineWidth(.7);[['Name and title',66],['Signature',106],['Date',140]].forEach(([l,ly])=>{doc.line(x+12,y+ly,x+bw-12,y+ly);font('normal',8.5,GRY);T(l,x+12,y+ly+10)})});y+=bh+10}
   const n=doc.getNumberOfPages();for(let i=1;i<=n;i++){doc.setPage(i);doc.setDrawColor(...GOLD);doc.setLineWidth(1);doc.line(M,H-40,W-M,H-40);font('normal',8.5,GRY);T([CO.name,CO.phone,CO.email,CO.web].filter(Boolean).join('  |  '),M,H-26);T('Page '+i+' of '+n,W-M,H-26,{align:'right'});if(CO.tag||CO.lic){font('italic',8.5,GRY);T([CO.tag,CO.lic].filter(Boolean).join('  |  '),M,H-14)}}
   return doc.output('blob')}
-async function pdfAction(share){const b=share?$('#sharePdf'):$('#dlPdf');b.disabled=true;$('#pdfMsg').textContent='Building PDF…';
+async function pdfAction(kind){const b=$({share:'#sharePdf',print:'#printPdf',dl:'#dlPdf'}[kind]);let win=null;if(kind==='print'&&matchMedia('(pointer:coarse)').matches){win=window.open('','_blank');if(win)win.document.write('<p style="font:18px sans-serif;padding:20px">Building your PDF…</p>')}
+  b.disabled=true;$('#pdfMsg').textContent='Building PDF…';
   try{const blob=await buildPdf();$('#pdfMsg').textContent='';const name=pdfName();
-    if(share){const f=new File([blob],name,{type:'application/pdf'});try{await navigator.share({files:[f],title:name,text:'Color concepts & estimate for '+(J.client.business||'your property')})}catch(e){if(e.name!=='AbortError')throw e}}
+    if(kind==='share'){const f=new File([blob],name,{type:'application/pdf'});try{await navigator.share({files:[f],title:name,text:'Your free estimate from '+CO.name})}catch(e){if(e.name!=='AbortError')throw e}}
+    else if(kind==='print'){const u=URL.createObjectURL(blob);if(win){win.location.href=u}else{const f=document.createElement('iframe');f.style.cssText='position:fixed;right:0;bottom:0;width:1px;height:1px;border:0;opacity:0';f.src=u;document.body.appendChild(f);f.onload=()=>{try{f.contentWindow.focus();f.contentWindow.print()}catch(e){window.open(u,'_blank')}};setTimeout(()=>{f.remove();URL.revokeObjectURL(u)},300000)}}
     else{const u=URL.createObjectURL(blob);const a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),60000)}}
-  catch(e){$('#pdfMsg').textContent='';toast('Could not make the PDF: '+e.message)}b.disabled=false}
+  catch(e){if(win)win.close();$('#pdfMsg').textContent='';toast('Could not make the PDF: '+e.message)}b.disabled=false}
 
 /* settings */
-function renderSet(){$('#keyState').textContent=hasKey?'✓ A key is saved. Paste a new one below to replace it.':'No key yet. Paste it below and tap Save key.';document.querySelectorAll('[data-co]').forEach(i=>i.value=CO[i.dataset.co]||'');$('#logoPrev').textContent=logoInfo?'Logo ready.':'No logo uploaded yet.'}
+const clauses=()=>CO.clauses||(CO.clauses=clone(CLAUSES));
+function renderClauses(){$('#clauses').innerHTML=clauses().map((k,i)=>`<div class="cl"><div class="row"><input data-cl="${i}" data-f="t" value="${esc(k.t)}" aria-label="Clause title"><button class="x" data-cld="${i}" aria-label="Remove clause">×</button></div><textarea data-cl="${i}" data-f="x" rows="5">${esc(k.x)}</textarea></div>`).join('')}
+function renderSet(){renderClauses();$('#keyState').textContent=hasKey?'✓ A key is saved. Paste a new one below to replace it.':'No key yet. Paste it below and tap Save key.';document.querySelectorAll('[data-co]').forEach(i=>i.value=CO[i.dataset.co]||'');$('#logoPrev').textContent=logoInfo?'Logo ready.':'No logo uploaded yet.'}
 
 /* events */
 document.addEventListener('input',e=>{const t=e.target,d=t.dataset,v=t.value;
-  if(d.si!=null)J.scope.items[+d.si].on=t.checked;
+  if(d.cl!=null){clauses()[+d.cl][d.f]=v;return}
+  if(t.id==='choice'||t.id==='incContract'){if(t.id==='choice')J.choice=v;else J.incContract=t.checked;markDirty();$('#mailTxt').value=mailBody();return}
   else if(d.c)J.client[d.c]=v;
   else if(t.id==='jdate')J.date=v;
   else if(d.pn!=null)J.palettes[+d.pn].name=v;
@@ -83,10 +111,16 @@ document.addEventListener('click',async e=>{const b=e.target.closest('button,a')
   if(d.gen){if(!hasKey){toast('Add your Gemini API key in Settings first.');return showTab('set')}return genOne(d.gen)}
   if(d.before)return;
   if(d.rmph){const id=d.rmph;return twoTap(b,'✓',()=>{J.photos=J.photos.filter(p=>p.id!==id);J.palettes.forEach(p=>{if(p.imgs)delete p.imgs[id]});markDirty();renderPhotos()})}
+  if(d.ss!=null){J.scope.items[+d.ss].s=d.v;markDirty();return renderScope()}
+  if(d.ex){J.scope.items.push({t:d.ex,s:'out'});markDirty();return renderScope()}
+  if(d.mode){J.est.mode=d.mode;markDirty();return renderEst()}
+  if(d.det!=null){const l=J.est.lines[+d.det];if(l.det){l.amt=String(lineAmt(l)||l.amt||'')}l.det=!l.det;markDirty();renderEst();return}
+  if(d.usesq!=null){const l=J.est.lines[+d.usesq];l.qty=String(wallTotal());l.unit='sq ft';markDirty();renderEst();return}
+  if(d.cld!=null){clauses().splice(+d.cld,1);return renderClauses()}
   if(d.sd!=null){J.scope.items.splice(+d.sd,1);markDirty();return renderScope()}
   if(d.wd!=null){J.est.walls.splice(+d.wd,1);markDirty();return renderEst()}
   if(d.ld!=null){J.est.lines.splice(+d.ld,1);markDirty();return renderEst()}
-  if(d.q!=null){const q=QUICK[+d.q];J.est.lines.push({d:q[0],unit:q[1],qty:q[2]?String(wallTotal()||''):'',rate:''});markDirty();renderEst();$('#lines').lastElementChild?.querySelector('[data-f=rate]')?.focus();return}
+  if(d.q!=null){J.est.lines.push({d:QUICK[+d.q],amt:'',det:false,qty:'',unit:'sq ft',rate:''});markDirty();renderEst();document.getElementById('la'+(J.est.lines.length-1))?.focus();return}
   switch(b.id){
     case 'save':return save();
     case 'newJob':if(dirty&&!b.dataset.armed)return twoTap(b,'Unsaved changes. Tap again for a new job',()=>{J=newJob();dirty=false;setStatus('New job');renderJob();toast('New job started')});if(!dirty){J=newJob();setStatus('New job');renderJob();toast('New job started')}return;
@@ -94,17 +128,20 @@ document.addEventListener('click',async e=>{const b=e.target.closest('button,a')
     case 'genAll':return genAll();
     case 'aiPal':return aiPalettes(b);
     case 'aiScope':return aiScope(b);
-    case 'addScope':{const v=$('#newScope').value.trim();if(v){J.scope.items.push({t:v,on:true});$('#newScope').value='';markDirty();renderScope()}return}
+    case 'addScope':case 'addExcl':{const v=$('#newScope').value.trim();if(v){J.scope.items.push({t:v,s:b.id==='addExcl'?'out':'in'});$('#newScope').value='';markDirty();renderScope()}return}
     case 'addWall':J.est.walls.push({n:'',l:'',h:'',c:'1',m:''});markDirty();return renderEst();
-    case 'addLine':J.est.lines.push({d:'',unit:'sq ft',qty:'',rate:''});markDirty();renderEst();$('#lines').lastElementChild?.querySelector('.ld')?.focus();return;
+    case 'addLine':J.est.lines.push({d:'',amt:'',det:false,qty:'',unit:'sq ft',rate:''});markDirty();renderEst();$('#lines').lastElementChild?.querySelector('input')?.focus();return;
     case 'pickX':$('#pick').hidden=true;return;
     case 'cUse':{const n=$('#cNum').value.trim(),nm=$('#cName').value.trim();if(!n||!nm)return toast('Enter the SW number and color name');return setColor({n:/^sw/i.test(n)?n.toUpperCase().replace(/^SW\s*/,'SW '):'SW '+n,name:nm,hex:$('#cHex').value})}
     case 'copyMail':try{await navigator.clipboard.writeText($('#mailTxt').value);toast('Message copied')}catch(_){$('#mailTxt').select();toast('Select all and copy the text')}return;
-    case 'sharePdf':return pdfAction(true);
-    case 'dlPdf':return pdfAction(false);
+    case 'sharePdf':return pdfAction('share');
+    case 'printPdf':return pdfAction('print');
+    case 'dlPdf':return pdfAction('dl');
+    case 'addClause':clauses().push({t:'New clause',x:''});renderClauses();return;
+    case 'resetCl':return twoTap(b,'Tap again to reset',()=>{CO.clauses=clone(CLAUSES);renderClauses();toast('Standard wording restored. Tap Save contract terms to keep it.')});
     case 'saveKey':{const k=$('#keyIn').value.trim();if(!k)return toast('Paste your key first');b.disabled=true;try{const r=await api('settings.php','key',{key:k});hasKey=r.hasKey;$('#keyIn').value='';renderSet();toast('Key saved. You can make images now.')}catch(err){toast(err.message)}b.disabled=false;return}
     case 'clearKey':return twoTap(b,'Tap again to remove',async()=>{try{await api('settings.php','key',{key:''});hasKey=false;renderSet();toast('Key removed')}catch(err){toast(err.message)}});
-    case 'saveCo':try{await api('settings.php','company',{company:CO});toast('Company details saved')}catch(err){toast(err.message)}return;
+    case 'saveCo':case 'saveCo2':try{await api('settings.php','company',{company:CO});toast('Company details saved')}catch(err){toast(err.message)}return;
     case 'savePass':{const v=$('#newPass').value;if(v.length<4)return toast('Use at least 4 characters');try{await api('settings.php','pass',{pass:v});PASS=v;ls.set('xp_pass',v);$('#newPass').value='';toast('Passcode changed')}catch(err){toast(err.message)}return}
     case 'lockNow':ls.set('xp_pass','');PASS='';return showLock('login');
   }});

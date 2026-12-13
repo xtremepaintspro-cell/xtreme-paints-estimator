@@ -22,7 +22,7 @@ const onTab=t=>!$('#tab-'+t).hidden;
 function renderJob(){document.querySelectorAll('[data-c]').forEach(i=>i.value=J.client[i.dataset.c]||'');$('#jdate').value=J.date||''}
 async function loadJobs(){const box=$('#jobs');try{const r=await api('jobs.php','list');box.innerHTML=r.jobs.length?r.jobs.map(j=>`<button data-open="${esc(j.id)}"><b>${esc(j.business||'Untitled job')}</b><span class="mute">${esc(prettyDate(j.date))}</span></button>`).join(''):'<p class="mute">No saved jobs yet. Fill in a job and tap Save.</p>'}catch(e){box.innerHTML='<p class="mute">Could not load saved jobs.</p>'}}
 async function openJob(id){if(dirty&&pendingOpen!==id){pendingOpen=id;return toast('This job has unsaved changes. Tap the job again to open it anyway.')}pendingOpen=null;setStatus('Opening…');
-  try{const r=await api('jobs.php','get',null,'&id='+encodeURIComponent(id));J=Object.assign(newJob(),r.job);dirty=false;setStatus('Saved');renderJob();toast('Opened '+(J.client.business||'job'))}catch(e){setStatus('Not opened');toast(e.message)}}
+  try{const r=await api('jobs.php','get',null,'&id='+encodeURIComponent(id));J=fixJob(Object.assign(newJob(),r.job));dirty=false;setStatus('Saved');renderJob();toast('Opened '+(J.client.business||'job'))}catch(e){setStatus('Not opened');toast(e.message)}}
 async function save(){const b=$('#save');b.disabled=true;setStatus('Saving…');try{J.updated=Date.now();await api('jobs.php','save',{job:J});dirty=false;setStatus('Saved');toast('Job saved');loadJobs()}catch(e){setStatus('Not saved');toast('Save failed: '+e.message)}b.disabled=false}
 
 /* photos */

@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="app.css?v=1">
+<link rel="stylesheet" href="app.css?v=2">
 </head>
 <body>
 <div id="lock">
@@ -86,29 +86,40 @@
 <section class="panel" id="tab-scope" hidden>
   <div class="card">
     <h2>Scope of work</h2>
-    <p class="mute">Tick what's included. Edit any line to fit the job.</p>
+    <p class="mute">Mark each line Included or Not included. Skipped lines stay off the proposal. Not included items also show in the contract.</p>
     <div class="row" style="margin-bottom:8px"><button class="dark" id="aiScope">Draft from photos with Gemini</button></div>
     <ul class="plain" id="scopeList"></ul>
-    <div class="row" style="margin-top:12px"><input id="newScope" placeholder="Add another item" style="flex:1"><button id="addScope">Add</button></div>
+    <div class="row" style="margin-top:12px"><input id="newScope" placeholder="Add a work item" style="flex:1"><button id="addScope">Add as included</button><button id="addExcl">Add as not included</button></div>
+    <p class="mute" style="margin:14px 0 4px"><small>Common exclusions, tap to add:</small></p>
+    <div class="quick" id="exclQuick"></div>
     <label class="f" style="margin-top:16px">Notes for the client<textarea id="scopeNotes" rows="3" placeholder="e.g. Work can be done at night to avoid business hours."></textarea></label>
   </div>
 </section>
 
 <section class="panel" id="tab-est" hidden>
   <div class="card">
-    <h3>Measurements</h3>
-    <p class="mute">Length × height × how many, minus doors and windows, gives the paintable square feet.</p>
+    <h2>Estimate</h2>
+    <p class="mute">Type a price next to each item, or switch to one total price. Everything adds up by itself.</p>
+    <div class="seg" role="group" aria-label="Estimate type"><button data-mode="lines">Itemized</button><button data-mode="total">One total price</button></div>
+    <div id="estLines">
+      <div class="quick" id="quick"></div>
+      <div id="lines"></div>
+      <div class="row" style="margin-top:10px"><button id="addLine">+ Add item</button></div>
+    </div>
+    <div id="estTotal" hidden>
+      <div class="grid2" style="margin-top:12px">
+        <label class="f">Total price for the job ($)<input data-e="total" type="number" inputmode="decimal" class="bigin" placeholder="0"></label>
+        <label class="f">What it covers<input data-e="totalDesc" placeholder="Complete exterior repaint per the Scope of Work"></label>
+      </div>
+    </div>
+  </div>
+  <details class="card">
+    <summary>Measurement helper (optional)</summary>
+    <p class="mute">Length × height × how many, minus doors and windows. Use the total in any item's Qty × rate.</p>
     <div class="whead"><span>Length ft</span><span>Height ft</span><span>Count</span><span>Minus ft²</span><span style="text-align:right">Sq ft</span><span></span></div>
     <div id="walls"></div>
     <div class="row" style="margin-top:10px;justify-content:space-between"><button id="addWall">+ Add wall</button><b id="wallTot">0 sq ft total</b></div>
-  </div>
-  <div class="card">
-    <h3>Estimate lines</h3>
-    <div class="quick" id="quick"></div>
-    <div class="lhead"><span>Qty</span><span>Unit</span><span>Rate</span><span style="text-align:right">Amount</span><span></span></div>
-    <div id="lines"></div>
-    <div class="row" style="margin-top:10px"><button id="addLine">+ Add line</button></div>
-  </div>
+  </details>
   <div class="card">
     <div class="tot">
       <div><span>Subtotal</span><b id="tSub">$0.00</b></div>
@@ -116,25 +127,27 @@
       <div><span>Sales tax (%)</span><input data-e="tax" type="number" inputmode="decimal" min="0"></div>
       <div><span>Tax</span><span id="tTax">$0.00</span></div>
       <div><span><b>Total</b></span><span class="big" id="tTot">$0.00</span></div>
-      <div><span>Deposit (%)</span><input data-e="deposit" type="number" inputmode="decimal" min="0"></div>
+      <div><span>Deposit at signing (%)</span><input data-e="deposit" type="number" inputmode="decimal" min="0"></div>
       <div><span>Deposit due</span><b id="tDep">$0.00</b></div>
+      <div><span>Balance at completion</span><b id="tBal">$0.00</b></div>
     </div>
-    <label class="f" style="margin-top:16px">Terms<textarea data-e="terms" rows="3"></textarea></label>
   </div>
 </section>
 
 <section class="panel" id="tab-send" hidden>
   <div class="card">
     <h2>Proposal package</h2>
-    <p class="mute">Cover, today's photos, your color options with Sherwin-Williams names, scope of work and the estimate, in one PDF.</p>
+    <p class="mute">Cover, today's photos, your color options, the Scope of Work, the free estimate and the agreement, in one PDF.</p>
     <div class="check" id="check"></div>
-    <div class="row"><button class="pri" id="sharePdf">Email / share PDF</button><button class="dark" id="dlPdf">Download PDF</button><span id="pdfMsg" class="mute"></span></div>
-    <p class="note" style="margin-top:12px">On a phone, “Email / share PDF” opens the share sheet. Pick Mail to send it with the PDF attached, or Print.</p>
+    <label class="f">Color option the client chose (optional)<select id="choice"></select></label>
+    <label class="tick"><input type="checkbox" id="incContract"> Include the agreement (contract) pages</label>
+    <div class="row" style="margin-top:12px"><button class="pri" id="sharePdf">Email / share PDF</button><button class="dark" id="printPdf">Print</button><button id="dlPdf">Download PDF</button><span id="pdfMsg" class="mute"></span></div>
+    <p class="note" style="margin-top:12px">On a phone, Print opens the PDF. Tap the share icon, then Print. “Email / share PDF” opens the share sheet so you can pick Mail with the PDF attached.</p>
   </div>
   <div class="card">
     <h3>Email message</h3>
     <p>To: <b id="mailTo">no client email yet</b></p>
-    <textarea id="mailTxt" rows="10"></textarea>
+    <textarea id="mailTxt" rows="12"></textarea>
     <div class="row" style="margin-top:10px"><button class="dark" id="copyMail">Copy message</button><a class="btn" id="mailLink" href="#">Open in email app</a></div>
   </div>
 </section>
@@ -159,6 +172,22 @@
       <label class="f">License / insured line<input data-co="lic"></label>
     </div>
     <div class="row" style="margin-top:12px"><button class="dark" id="saveCo">Save company details</button></div>
+  </div>
+  <div class="card">
+    <h2>Contract terms</h2>
+    <p class="mute">Used in the agreement pages of every proposal.</p>
+    <div class="grid2">
+      <label class="f">County for disputes<input data-co="county" placeholder="Hillsborough County, Florida"></label>
+      <label class="f">Workmanship warranty<input data-co="warranty" placeholder="2 years"></label>
+      <label class="f">Proposal valid for (days)<input data-co="valid" type="number" inputmode="numeric"></label>
+      <label class="f">Balance due within (days of completion)<input data-co="balDays" type="number" inputmode="numeric"></label>
+    </div>
+    <details style="margin-top:10px"><summary>Edit the contract wording</summary>
+      <p class="mute"><small>Words in curly brackets, like {total}, fill in by themselves for each job.</small></p>
+      <div id="clauses"></div>
+      <div class="row" style="margin-top:10px"><button id="addClause">+ Add a clause</button><button id="resetCl">Reset to standard wording</button></div>
+    </details>
+    <div class="row" style="margin-top:12px"><button class="dark" id="saveCo2">Save contract terms</button></div>
   </div>
   <div class="card">
     <h3>Passcode</h3>
@@ -186,9 +215,9 @@
 </div>
 <div class="toast" id="toast" hidden role="status"></div>
 
-<script src="js/0.js?v=1"></script>
-<script src="js/1.js?v=1"></script>
-<script src="js/2.js?v=1"></script>
-<script src="js/3.js?v=1"></script>
+<script src="js/0.js?v=2"></script>
+<script src="js/1.js?v=2"></script>
+<script src="js/2.js?v=2"></script>
+<script src="js/3.js?v=2"></script>
 </body>
 </html>
