@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Xtreme Paints estimator</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="app.css?v=1">
+</head>
+<body>
+<div id="lock">
+  <form id="lockForm">
+    <svg width="56" height="56" viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="6" fill="#fff"/><path d="M8 7h7l5 9 5-9h7l-8.5 13L32 33h-7l-5-9-5 9H8l8.5-13z" fill="#d71920"/></svg>
+    <h2>Xtreme Paints <span>Estimator</span></h2>
+    <p id="lockMsg" style="color:#cfc9bf">Checking…</p>
+    <input id="lockPass" type="password" autocomplete="current-password" placeholder="Passcode" hidden>
+    <button class="pri" id="lockBtn" hidden>Unlock</button>
+  </form>
+</div>
+
+<header>
+  <div class="bar">
+    <div class="brand"><span id="logoSlot"><svg width="40" height="40" viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="6" fill="#fff"/><path d="M8 7h7l5 9 5-9h7l-8.5 13L32 33h-7l-5-9-5 9H8l8.5-13z" fill="#d71920"/></svg></span><h1>Xtreme Paints <span>Estimator</span></h1></div>
+    <span id="status">New job</span>
+    <button class="pri" id="save">Save</button>
+  </div>
+  <nav class="tabs" role="tablist">
+    <button data-tab="job" aria-selected="true">1 · Job</button>
+    <button data-tab="photos">2 · Photos</button>
+    <button data-tab="colors">3 · Colors</button>
+    <button data-tab="scope">4 · Scope</button>
+    <button data-tab="est">5 · Estimate</button>
+    <button data-tab="send">6 · Send</button>
+    <button data-tab="set">Settings</button>
+  </nav>
+</header>
+
+<main>
+<section class="panel" id="tab-job">
+  <div class="card">
+    <div class="row" style="justify-content:space-between"><h3 style="margin:0">Saved jobs</h3><button class="dark" id="newJob">+ New job</button></div>
+    <div class="jobs" id="jobs"><p class="mute">Loading…</p></div>
+  </div>
+  <div class="card">
+    <h2>Client &amp; property</h2>
+    <p class="mute">Who the proposal is for. This goes on the cover of the PDF.</p>
+    <div class="grid2">
+      <label class="f">Business name<input data-c="business" placeholder="e.g. Bayside Plaza" autocomplete="off"></label>
+      <label class="f">Contact person<input data-c="contact" autocomplete="off"></label>
+      <label class="f">Property address<input data-c="address" autocomplete="off"></label>
+      <label class="f">Client email<input data-c="email" type="email" autocomplete="off"></label>
+      <label class="f">Client phone<input data-c="phone" type="tel" autocomplete="off"></label>
+      <label class="f">Proposal date<input id="jdate" type="date"></label>
+    </div>
+    <div class="row" style="margin-top:14px"><button id="delJob">Delete this job</button></div>
+  </div>
+</section>
+
+<section class="panel" id="tab-photos" hidden>
+  <div class="card">
+    <h2>Photos</h2>
+    <p class="mute">Take or pick clear photos of the property, straight on and in daylight if you can. Gemini repaints each one in your chosen colors.</p>
+    <div class="row"><label class="btn pri">+ Add photos<input type="file" id="photoIn" accept="image/*" multiple hidden></label></div>
+    <div class="photos" id="photos"></div>
+    <div class="empty" id="noPhotos" style="margin-top:12px"><p><b>No photos yet.</b></p><p class="mute">On your phone, “Add photos” lets you take a picture or pick from your camera roll.</p></div>
+  </div>
+</section>
+
+<section class="panel" id="tab-colors" hidden>
+  <div class="card">
+    <h2>Pick your color options</h2>
+    <p class="mute">Tap up to 4 palettes. They become Option A, B, C and D. Then tap Generate and Gemini paints every photo in every option.</p>
+    <div class="row"><button class="dark" id="aiPal">Ask Gemini for palettes that suit this building</button></div>
+    <div class="gal" id="gal"></div>
+  </div>
+  <div class="card">
+    <div class="row" style="justify-content:space-between"><div><h3 style="margin:0">Generate the images</h3><p class="mute" id="genInfo" style="margin:4px 0 0"></p></div><button class="pri" id="genAll">Generate images</button></div>
+    <label class="f" style="margin-top:12px">Extra instructions for Gemini (optional)<input id="notes" placeholder="e.g. Leave the brick and the roof as they are"></label>
+  </div>
+  <div id="pals"></div>
+</section>
+
+<section class="panel" id="tab-scope" hidden>
+  <div class="card">
+    <h2>Scope of work</h2>
+    <p class="mute">Tick what's included. Edit any line to fit the job.</p>
+    <div class="row" style="margin-bottom:8px"><button class="dark" id="aiScope">Draft from photos with Gemini</button></div>
+    <ul class="plain" id="scopeList"></ul>
+    <div class="row" style="margin-top:12px"><input id="newScope" placeholder="Add another item" style="flex:1"><button id="addScope">Add</button></div>
+    <label class="f" style="margin-top:16px">Notes for the client<textarea id="scopeNotes" rows="3" placeholder="e.g. Work can be done at night to avoid business hours."></textarea></label>
+  </div>
+</section>
+
+<section class="panel" id="tab-est" hidden>
+  <div class="card">
+    <h3>Measurements</h3>
+    <p class="mute">Length × height × how many, minus doors and windows, gives the paintable square feet.</p>
+    <div class="whead"><span>Length ft</span><span>Height ft</span><span>Count</span><span>Minus ft²</span><span style="text-align:right">Sq ft</span><span></span></div>
+    <div id="walls"></div>
+    <div class="row" style="margin-top:10px;justify-content:space-between"><button id="addWall">+ Add wall</button><b id="wallTot">0 sq ft total</b></div>
+  </div>
+  <div class="card">
+    <h3>Estimate lines</h3>
+    <div class="quick" id="quick"></div>
+    <div class="lhead"><span>Qty</span><span>Unit</span><span>Rate</span><span style="text-align:right">Amount</span><span></span></div>
+    <div id="lines"></div>
+    <div class="row" style="margin-top:10px"><button id="addLine">+ Add line</button></div>
+  </div>
+  <div class="card">
+    <div class="tot">
+      <div><span>Subtotal</span><b id="tSub">$0.00</b></div>
+      <div><span>Discount ($)</span><input data-e="discount" type="number" inputmode="decimal" min="0"></div>
+      <div><span>Sales tax (%)</span><input data-e="tax" type="number" inputmode="decimal" min="0"></div>
+      <div><span>Tax</span><span id="tTax">$0.00</span></div>
+      <div><span><b>Total</b></span><span class="big" id="tTot">$0.00</span></div>
+      <div><span>Deposit (%)</span><input data-e="deposit" type="number" inputmode="decimal" min="0"></div>
+      <div><span>Deposit due</span><b id="tDep">$0.00</b></div>
+    </div>
+    <label class="f" style="margin-top:16px">Terms<textarea data-e="terms" rows="3"></textarea></label>
+  </div>
+</section>
+
+<section class="panel" id="tab-send" hidden>
+  <div class="card">
+    <h2>Proposal package</h2>
+    <p class="mute">Cover, today's photos, your color options with Sherwin-Williams names, scope of work and the estimate, in one PDF.</p>
+    <div class="check" id="check"></div>
+    <div class="row"><button class="pri" id="sharePdf">Email / share PDF</button><button class="dark" id="dlPdf">Download PDF</button><span id="pdfMsg" class="mute"></span></div>
+    <p class="note" style="margin-top:12px">On a phone, “Email / share PDF” opens the share sheet. Pick Mail to send it with the PDF attached, or Print.</p>
+  </div>
+  <div class="card">
+    <h3>Email message</h3>
+    <p>To: <b id="mailTo">no client email yet</b></p>
+    <textarea id="mailTxt" rows="10"></textarea>
+    <div class="row" style="margin-top:10px"><button class="dark" id="copyMail">Copy message</button><a class="btn" id="mailLink" href="#">Open in email app</a></div>
+  </div>
+</section>
+
+<section class="panel" id="tab-set" hidden>
+  <div class="card">
+    <h2>Gemini API key</h2>
+    <p class="mute" id="keyState">Checking…</p>
+    <label class="f">Paste your key from aistudio.google.com/apikey<input id="keyIn" type="password" autocomplete="off" placeholder="Your Gemini API key"></label>
+    <div class="row" style="margin-top:10px"><button class="pri" id="saveKey">Save key</button><button id="clearKey">Remove key</button></div>
+    <p class="note" style="margin-top:12px">The key is stored on your server only and is never shown again. Each picture costs a few cents on your Google account.</p>
+  </div>
+  <div class="card">
+    <h2>Company details &amp; logo</h2>
+    <div class="row" style="margin:10px 0"><span id="logoPrev" class="mute">No logo uploaded yet.</span><label class="btn">Upload logo<input type="file" id="logoIn" accept="image/png,image/jpeg,image/webp" hidden></label></div>
+    <div class="grid2">
+      <label class="f">Company name<input data-co="name"></label>
+      <label class="f">Phone<input data-co="phone"></label>
+      <label class="f">Email<input data-co="email"></label>
+      <label class="f">Website<input data-co="web"></label>
+      <label class="f">Tagline<input data-co="tag"></label>
+      <label class="f">License / insured line<input data-co="lic"></label>
+    </div>
+    <div class="row" style="margin-top:12px"><button class="dark" id="saveCo">Save company details</button></div>
+  </div>
+  <div class="card">
+    <h3>Passcode</h3>
+    <div class="row"><input id="newPass" type="password" placeholder="New passcode" style="flex:1" autocomplete="new-password"><button id="savePass">Change passcode</button></div>
+    <div class="row" style="margin-top:12px"><button id="lockNow">Lock this device</button></div>
+  </div>
+</section>
+</main>
+
+<div class="modal" id="pick" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="pickT">
+    <div class="row" style="justify-content:space-between"><h3 id="pickT" style="margin:0">Choose a color</h3><button class="x" id="pickX" aria-label="Close">×</button></div>
+    <input id="pq" placeholder="Search name or number, e.g. Repose or 7015" style="margin-top:10px">
+    <div class="swgrid" id="swgrid"></div>
+    <details><summary>Use another Sherwin-Williams color</summary>
+      <div class="grid2">
+        <label class="f">SW number<input id="cNum" placeholder="SW 6258"></label>
+        <label class="f">Color name<input id="cName" placeholder="Tricorn Black"></label>
+        <label class="f">Screen color<input id="cHex" type="color" value="#808080" style="height:46px;padding:4px"></label>
+      </div>
+      <div class="row" style="margin-top:10px"><button class="dark" id="cUse">Use this color</button></div>
+    </details>
+    <p class="mute" style="margin-top:10px"><small>Screen colors are approximate. Confirm with physical Sherwin-Williams chips.</small></p>
+  </div>
+</div>
+<div class="toast" id="toast" hidden role="status"></div>
+
+<script src="js/0.js?v=1"></script>
+<script src="js/1.js?v=1"></script>
+<script src="js/2.js?v=1"></script>
+<script src="js/3.js?v=1"></script>
+</body>
+</html>

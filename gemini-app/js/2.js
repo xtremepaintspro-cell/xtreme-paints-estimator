@@ -1,0 +1,84 @@
+/* colors */
+const galList=()=>[...(J.sugg||[]),...PRESETS];
+function renderGallery(){$('#gal').innerHTML=galList().map(p=>{const si=J.palettes.findIndex(x=>x.key===p.key);return`<button class="gcard" data-pk="${esc(p.key)}" aria-pressed="${si>=0}"><div class="gstripe">${p.colors.map(c=>`<i style="background:${esc(c.hex)}"></i>`).join('')}</div><div class="gt"><b>${esc(p.name)}</b><small>${p.colors.map((c,z)=>ZN[z]+': '+esc(c.n)+' '+esc(c.name)).join('<br>')}</small></div>${si>=0?`<span class="gsel">${LET[si]}</span>`:''}${String(p.key).startsWith('ai')?'<span class="badge gai">Gemini pick</span>':''}</button>`}).join('')}
+function togglePal(k){const i=J.palettes.findIndex(x=>x.key===k);if(i>=0)J.palettes.splice(i,1);else{if(J.palettes.length>=4)return toast('You can pick up to 4. Tap a picked one to remove it first.');const p=galList().find(x=>x.key===k);if(!p)return;J.palettes.push(clone(p))}markDirty();renderColors()}
+function missing(){let n=0;J.palettes.forEach(p=>{const fresh=p.sig===sig(p);J.photos.forEach(ph=>{if(!fresh||!p.imgs?.[ph.id])n++})});return n}
+function renderColors(){renderGallery();$('#notes').value=J.notes||'';const m=missing();
+  $('#genInfo').textContent=!J.photos.length?'Add photos first (Photos step).':!J.palettes.length?'Pick at least one palette above.':m?m+' image'+(m>1?'s':'')+' to make, about '+money(m*COST)+' on your Google account.':'All images are made. Use Redo on any you want to try again.';
+  $('#genAll').disabled=!m||!J.photos.length||RUN.size>0;$('#genAll').textContent=RUN.size?'Painting… '+RUN.size+' left':'Generate images';
+  const box=$('#pals');if(!J.palettes.length){box.innerHTML='';return}
+  box.innerHTML=J.palettes.map((p,pi)=>{const fresh=p.sig===sig(p);return`<section class="pal"><div class="palhead"><span class="optl">Option ${LET[pi]}</span><input data-pn="${pi}" value="${esc(p.name)}" aria-label="Option ${LET[pi]} name"><button class="x" data-rmp="${pi}" aria-label="Remove option ${LET[pi]}">×</button></div>
+    <div class="slots">${p.colors.map((c,zi)=>`<button class="slot" data-pi="${pi}" data-zi="${zi}" aria-label="Change ${ZN[zi]} color"><i style="background:${esc(c.hex)}"></i><span><small>${ZN[zi]}</small><b>${esc(c.n)}</b>${esc(c.name)}</span></button>`).join('')}</div>
+    <div class="res">${J.photos.map((ph,n)=>{const k=p.key+'|'+ph.id,img=fresh&&p.imgs?.[ph.id];return`<figure>${RUN.has(k)?`<div class="ph"><div><div class="spin"></div>Gemini is painting photo ${n+1}…</div></div>`:img?`<img src="${img.d}" alt="Option ${LET[pi]}, photo ${n+1}" data-k="${esc(k)}">`:`<div class="ph">Photo ${n+1}: not made yet</div>`}<figcaption>${img&&!RUN.has(k)?`<button data-before="${esc(k)}">Hold to see before</button>`:''}<button data-gen="${esc(k)}" ${RUN.has(k)?'disabled':''}>${img?'Redo':'Make this one'}</button></figcaption></figure>`}).join('')||'<p class="mute">Add photos to see this option.</p>'}</div></section>`}).join('')}
+function paintPrompt(p){const c=p.colors,f=x=>`${x.n} ${x.name} (hex ${x.hex})`;return`Edit this photo of a commercial property to show it freshly repainted with Sherwin-Williams paint. Repaint only the painted exterior surfaces of the building:
+- Main walls / body: ${f(c[0])}
+- Trim (fascia, cornices, parapet caps, bands, window and door frames): ${f(c[1])}
+- Accents (doors, awnings, columns, railings): ${f(c[2])}
+Match these paint colors as closely as possible. Keep everything else exactly as it is: the camera angle and framing, the building's shape and details, windows and glass, signs and logos, roof, landscaping, pavement, vehicles, sky and lighting. Keep the real surface texture and natural shadows so it looks like a real photo taken right after a professional paint job. Do not add any text, watermark, people or objects.${J.notes.trim()?'\nAlso: '+J.notes.trim():''}`}
+async function genOne(k){if(RUN.has(k))return;const[key,phId]=k.split('|');const p=J.palettes.find(x=>x.key===key),ph=J.photos.find(x=>x.id===phId);if(!p||!ph)return;
+  if(p.sig!==sig(p)){p.imgs={};p.sig=sig(p)}RUN.add(k);if(onTab('colors'))renderColors();
+  try{const r=await api('gemini.php','image',{image:ph.d.split(',')[1],prompt:paintPrompt(p),aspect:aspectOf(ph.w,ph.h)});const im=await loadImg('data:'+r.mime+';base64,'+r.image);const out=toJpeg(im,1536,.88);
+    const cur=J.palettes.find(x=>x.key===key);if(cur&&cur.sig===sig(cur)){cur.imgs=cur.imgs||{};cur.imgs[phId]=out;markDirty()}}
+  catch(e){toast('Option '+(LET[J.palettes.indexOf(p)]||'')+': '+e.message,7000);if(e.status===401)showLock('login')}
+  finally{RUN.delete(k);if(onTab('colors'))renderColors()}}
+async function genAll(){if(!hasKey){toast('Add your Gemini API key in Settings first.');return showTab('set')}const todo=[];J.palettes.forEach(p=>{if(p.sig!==sig(p)){p.imgs={};p.sig=sig(p)}J.photos.forEach(ph=>{if(!p.imgs?.[ph.id])todo.push(p.key+'|'+ph.id)})});
+  todo.forEach(k=>RUN.add('q:'+k));const worker=async()=>{while(todo.length){const k=todo.shift();RUN.delete('q:'+k);await genOne(k)}};renderColors();await Promise.all([worker(),worker()]);[...RUN].filter(k=>k.startsWith('q:')).forEach(k=>RUN.delete(k));if(onTab('colors'))renderColors();if(!missing())toast('All images are ready. Next: Scope and Estimate.')}
+let pickAt=null;
+function openPick(pi,zi){pickAt=[pi,zi];$('#pq').value='';renderPick();$('#pick').hidden=false;$('#pq').focus()}
+function renderPick(){const q=$('#pq').value.trim().toLowerCase();$('#swgrid').innerHTML=SW.filter(c=>!q||(c.n+' '+c.name).toLowerCase().includes(q)).map(c=>`<button class="swb" data-sw="${esc(c.n)}"><i style="background:${c.hex}"></i><span><b>${esc(c.n)}</b><br>${esc(c.name)}</span></button>`).join('')||'<p class="mute">No match. Add it below with its number and name.</p>'}
+function setColor(c){const[pi,zi]=pickAt;J.palettes[pi].colors[zi]={n:c.n,name:c.name,hex:c.hex};$('#pick').hidden=true;markDirty();renderColors()}
+
+/* gemini text */
+async function askJson(prompt,nImg){const images=J.photos.slice(0,nImg).map(p=>toJpegFrom(p).split(',')[1]);const r=await api('gemini.php','text',{prompt,images});const m=String(r.text).match(/[\[{][\s\S]*[\]}]/);return m?JSON.parse(m[0]):null}
+const toJpegFrom=p=>p.d;
+async function aiPalettes(b){if(!hasKey){toast('Add your Gemini API key in Settings first.');return showTab('set')}const lbl=b.textContent;b.disabled=true;b.textContent='Gemini is picking palettes…';
+  try{const r=await askJson(`You are a commercial exterior color consultant for a painting contractor in Tampa Bay, Florida. ${J.photos.length?'Look at the attached photo(s) of the property and suggest colors that suit its architecture, roof, signage and surroundings.':''} Business: ${J.client.business||'a commercial property'}.
+Propose 3 distinct exterior palettes. Each has exactly three Sherwin-Williams colors: body (main walls), trim, accent (doors, awnings, columns). Choose ONLY numbers from this list:
+${SW.map(c=>c.n+' '+c.name).join('\n')}
+Reply with JSON only: {"palettes":[{"name":"2-3 word name","body":"SW 0000","trim":"SW 0000","accent":"SW 0000"}]}`,2);
+    const out=[];(r?.palettes||[]).slice(0,3).forEach(p=>{const cs=[p.body,p.trim,p.accent].map(x=>SW.find(c=>c.n===String(x).trim()));if(cs.every(Boolean))out.push({key:'ai'+Date.now().toString(36)+out.length,name:String(p.name||'Gemini pick').slice(0,40),colors:cs.map(c=>({...c}))})});
+    if(!out.length)throw new Error('Gemini did not return usable palettes. Try again.');J.sugg=out;markDirty();renderColors();toast('Gemini added '+out.length+' palettes at the top. Tap the ones you like.')}catch(e){toast(e.message,6000)}b.disabled=false;b.textContent=lbl}
+async function aiScope(b){if(!hasKey){toast('Add your Gemini API key in Settings first.');return showTab('set')}const lbl=b.textContent;b.disabled=true;b.textContent='Gemini is writing…';
+  try{const r=await askJson(`You write scopes of work for a commercial painting and pressure washing contractor in Tampa Bay, Florida. ${J.photos.length?'Look at the attached photos of the property and note its visible condition (dirt, mildew, peeling, cracks, rust, faded areas).':''} Business: ${J.client.business||'a commercial property'}.
+Write 6 to 10 short, specific scope-of-work lines for repainting this property's exterior, in plain contractor language, in the order the work is done. Reply with JSON only: {"items":["..."]}`,3);
+    const it=(r?.items||[]).filter(x=>typeof x==='string'&&x.trim()).slice(0,12);if(!it.length)throw new Error('Gemini did not return a scope. Try again.');J.scope.items=it.map(t=>({t:t.trim(),on:true})).concat(J.scope.items.map(x=>({...x,on:false})));markDirty();renderScope();toast('Draft added at the top. Untick anything that does not apply.')}catch(e){toast(e.message,6000)}b.disabled=false;b.textContent=lbl}
+
+/* scope */
+function renderScope(){$('#scopeList').innerHTML=J.scope.items.map((it,i)=>`<li class="sitem"><input type="checkbox" data-si="${i}" ${it.on?'checked':''} aria-label="Include this item"><textarea data-st="${i}" rows="2">${esc(it.t)}</textarea><button class="x" data-sd="${i}" aria-label="Remove item">×</button></li>`).join('');$('#scopeNotes').value=J.scope.notes||''}
+
+/* estimate */
+const sq=w=>Math.max(0,num(w.l)*num(w.h)*(num(w.c)||1)-num(w.m));
+const wallTotal=()=>Math.round(J.est.walls.reduce((s,w)=>s+sq(w),0));
+function totals(){const sub=J.est.lines.reduce((s,l)=>s+num(l.qty)*num(l.rate),0),disc=num(J.est.discount),base=Math.max(0,sub-disc),tax=base*num(J.est.tax)/100,total=base+tax;return{sub,disc,tax,total,dep:total*num(J.est.deposit)/100}}
+function renderEst(){const E=J.est;
+  $('#walls').innerHTML=E.walls.map((w,i)=>`<div class="wrow"><input class="ld" data-w="${i}" data-f="n" value="${esc(w.n)}" placeholder="Wall or area, e.g. Front elevation"><input data-w="${i}" data-f="l" type="number" inputmode="decimal" value="${esc(w.l)}" aria-label="Length"><input data-w="${i}" data-f="h" type="number" inputmode="decimal" value="${esc(w.h)}" aria-label="Height"><input data-w="${i}" data-f="c" type="number" inputmode="numeric" value="${esc(w.c)}" aria-label="Count"><input data-w="${i}" data-f="m" type="number" inputmode="decimal" value="${esc(w.m)}" aria-label="Minus square feet"><output id="wo${i}">${sq(w).toLocaleString()}</output><button class="x" data-wd="${i}" aria-label="Remove wall">×</button></div>`).join('');
+  $('#wallTot').textContent=wallTotal().toLocaleString()+' sq ft total';
+  $('#quick').innerHTML=QUICK.map((q,i)=>`<button data-q="${i}">+ ${esc(q[0])}</button>`).join('');
+  $('#lines').innerHTML=E.lines.length?E.lines.map((l,i)=>`<div class="lrow"><input class="ld" data-l="${i}" data-f="d" value="${esc(l.d)}" placeholder="Description"><input data-l="${i}" data-f="qty" type="number" inputmode="decimal" value="${esc(l.qty)}" aria-label="Quantity"><select data-l="${i}" data-f="unit" aria-label="Unit">${UNITS.map(u=>`<option ${u===l.unit?'selected':''}>${u}</option>`).join('')}</select><input data-l="${i}" data-f="rate" type="number" inputmode="decimal" value="${esc(l.rate)}" placeholder="$ rate" aria-label="Rate"><output id="lo${i}">${money(num(l.qty)*num(l.rate))}</output><button class="x" data-ld="${i}" aria-label="Remove line">×</button></div>`).join(''):'<p class="mute" style="padding:10px 0">No lines yet. Tap a quick-add button above or “Add line”.</p>';
+  document.querySelectorAll('[data-e]').forEach(i=>i.value=E[i.dataset.e]??'');updTotals()}
+function updTotals(){const t=totals();$('#tSub').textContent=money(t.sub);$('#tTax').textContent=money(t.tax);$('#tTot').textContent=money(t.total);$('#tDep').textContent=money(t.dep);J.est.lines.forEach((l,i)=>{const o=$('#lo'+i);if(o)o.textContent=money(num(l.qty)*num(l.rate))})}
+function updWalls(){J.est.walls.forEach((w,i)=>{const o=$('#wo'+i);if(o)o.textContent=sq(w).toLocaleString()});$('#wallTot').textContent=wallTotal().toLocaleString()+' sq ft total'}
+
+/* send */
+function mailBody(){const t=totals(),c=J.client;return`Hi ${c.contact||'there'},
+
+Thank you for the opportunity to look at ${c.business||'your property'}. Attached is our proposal with ${J.palettes.length} color option${J.palettes.length>1?'s':''} showing what the property could look like, along with the scope of work and our estimate.
+
+${J.palettes.map((p,i)=>`Option ${LET[i]}, ${p.name}: ${p.colors.map((x,z)=>ZN[z]+' '+x.n+' '+x.name).join(', ')}`).join('\n')}
+
+Estimate total: ${money(t.total)}
+
+Let me know which option you like best, and we can get you on the schedule.
+
+${CO.name}
+${CO.phone}
+${CO.email}
+${CO.web}`}
+const pdfName=()=>('Xtreme Paints '+(J.client.business||'Proposal')).replace(/[^A-Za-z0-9 ._-]/g,'').replace(/\s+/g,' ').trim()+' Proposal.pdf';
+function renderSend(){const t=totals(),c=J.client,n=J.photos.length,made=J.palettes.reduce((s,p)=>s+(p.sig===sig(p)?J.photos.filter(ph=>p.imgs?.[ph.id]).length:0),0),need=n*J.palettes.length,s=J.scope.items.filter(i=>i.on).length;
+  const items=[[!!c.business,c.business?'Client: '+c.business:'Add the business name (Job step)'],[n>0,n?n+' photo'+(n>1?'s':''):'Add at least one photo'],[need>0&&made===need,made+' of '+need+' color images made'],[s>0,s?s+' scope items':'Tick scope items (Scope step)'],[t.total>0,t.total?'Estimate total '+money(t.total):'Add estimate lines'],[!!logoInfo,logoInfo?'Logo ready':'No logo yet (Settings). A text logo will be used.']];
+  $('#check').innerHTML=items.map(([ok,txt])=>`<div><span class="ok ${ok?'y':''}">${ok?'✓':'!'}</span><span>${esc(txt)}</span></div>`).join('');
+  $('#mailTo').textContent=c.email||'no client email yet';$('#mailTxt').value=mailBody();
+  $('#mailLink').href='mailto:'+encodeURIComponent(c.email||'')+'?subject='+encodeURIComponent('Color concepts & estimate for '+(c.business||'your property'))+'&body='+encodeURIComponent(mailBody());
+  $('#sharePdf').hidden=!(navigator.canShare&&navigator.canShare({files:[new File(['x'],'t.pdf',{type:'application/pdf'})]}))}
+

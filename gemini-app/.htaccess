@@ -1,0 +1,5 @@
+DirectoryIndex index.html
+Options -Indexes
+<FilesMatch "\.(html|css|js)$">
+Header set Cache-Control "no-cache"
+</FilesMatch>
