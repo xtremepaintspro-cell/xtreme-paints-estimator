@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="app.css?v=2">
+<link rel="stylesheet" href="app.css?v=3">
 </head>
 <body>
 <div id="lock">
@@ -137,10 +137,14 @@
 <section class="panel" id="tab-send" hidden>
   <div class="card">
     <h2>Proposal package</h2>
-    <p class="mute">Cover, today's photos, your color options, the Scope of Work, the free estimate and the agreement, in one PDF.</p>
+    <p class="mute">Pick what goes in the PDF. For the first email, send the proposal. Send the service agreement once the client is ready to move forward.</p>
     <div class="check" id="check"></div>
-    <label class="f">Color option the client chose (optional)<select id="choice"></select></label>
-    <label class="tick"><input type="checkbox" id="incContract"> Include the agreement (contract) pages</label>
+    <label class="f" style="margin-top:14px">Color option the client chose (optional)<select id="choice"></select></label>
+    <fieldset class="pkg"><legend>What goes in this PDF?</legend>
+      <label><input type="radio" name="pkg" value="prop"><span><b>Proposal</b><small>Color options, scope of work and free estimate. Best for the first email.</small></span></label>
+      <label><input type="radio" name="pkg" value="full"><span><b>Proposal + service agreement</b><small>Everything above, plus the contract to sign.</small></span></label>
+      <label><input type="radio" name="pkg" value="contract"><span><b>Service agreement package</b><small>Scope of work, estimate and the contract to sign. No color pages.</small></span></label>
+    </fieldset>
     <div class="row" style="margin-top:12px"><button class="pri" id="sharePdf">Email / share PDF</button><button class="dark" id="printPdf">Print</button><button id="dlPdf">Download PDF</button><span id="pdfMsg" class="mute"></span></div>
     <p class="note" style="margin-top:12px">On a phone, Print opens the PDF. Tap the share icon, then Print. “Email / share PDF” opens the share sheet so you can pick Mail with the PDF attached.</p>
   </div>
@@ -215,9 +219,9 @@
 </div>
 <div class="toast" id="toast" hidden role="status"></div>
 
-<script src="js/0.js?v=4"></script>
-<script src="js/1.js?v=4"></script>
-<script src="js/2.js?v=4"></script>
-<script src="js/3.js?v=4"></script>
+<script src="js/0.js?v=5"></script>
+<script src="js/1.js?v=5"></script>
+<script src="js/2.js?v=5"></script>
+<script src="js/3.js?v=5"></script>
 </body>
 </html>

@@ -120,3 +120,8 @@ summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:
 .cl{border-bottom:1px solid var(--line);padding:10px 0;display:grid;gap:6px}
 .cl .row input{flex:1;font-weight:700}
 @media (max-width:560px){.brand h1{font-size:21px}.brand h1 span{display:none}#status{font-size:12px;white-space:normal;max-width:80px;line-height:1.2}.bar{gap:8px;padding:8px 12px}}
+.pkg{border:1px solid var(--line);border-radius:12px;padding:8px 14px 12px;margin:6px 0 4px;display:grid;gap:4px}
+.pkg legend{font-weight:700;padding:0 6px}
+.pkg label{display:flex;gap:12px;align-items:flex-start;padding:8px 0;cursor:pointer}
+.pkg input{width:22px;height:22px;margin-top:2px;accent-color:var(--red);flex:none}
+.pkg span{display:grid}.pkg small{color:var(--mute)}
