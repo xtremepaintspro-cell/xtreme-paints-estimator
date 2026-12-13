@@ -69,7 +69,7 @@ async function buildPdf(){
 async function pdfAction(kind){const b=$({share:'#sharePdf',print:'#printPdf',dl:'#dlPdf'}[kind]);let win=null;if(kind==='print'&&matchMedia('(pointer:coarse)').matches){win=window.open('','_blank');if(win)win.document.write('<p style="font:18px sans-serif;padding:20px">Building your PDF…</p>')}
   b.disabled=true;$('#pdfMsg').textContent='Building PDF…';
   try{const blob=await buildPdf();$('#pdfMsg').textContent='';const name=pdfName();
-    if(kind==='share'){const f=new File([blob],name,{type:'application/pdf'});try{await navigator.share({files:[f],title:name,text:'Your free estimate from '+CO.name})}catch(e){if(e.name!=='AbortError')throw e}}
+    if(kind==='share'){const f=new File([blob],name,{type:'application/pdf'});try{await navigator.share({files:[f],title:mailSubject(),text:mailBody()})}catch(e){if(e.name!=='AbortError')throw e}}
     else if(kind==='print'){const u=URL.createObjectURL(blob);if(win){win.location.href=u}else{const f=document.createElement('iframe');f.style.cssText='position:fixed;right:0;bottom:0;width:1px;height:1px;border:0;opacity:0';f.src=u;document.body.appendChild(f);f.onload=()=>{try{f.contentWindow.focus();f.contentWindow.print()}catch(e){window.open(u,'_blank')}};setTimeout(()=>{f.remove();URL.revokeObjectURL(u)},300000)}}
     else{const u=URL.createObjectURL(blob);const a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),60000)}}
   catch(e){if(win)win.close();$('#pdfMsg').textContent='';toast('Could not make the PDF: '+e.message)}b.disabled=false}
@@ -134,6 +134,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('button,a')
     case 'pickX':$('#pick').hidden=true;return;
     case 'cUse':{const n=$('#cNum').value.trim(),nm=$('#cName').value.trim();if(!n||!nm)return toast('Enter the SW number and color name');return setColor({n:/^sw/i.test(n)?n.toUpperCase().replace(/^SW\s*/,'SW '):'SW '+n,name:nm,hex:$('#cHex').value})}
     case 'copyMail':try{await navigator.clipboard.writeText($('#mailTxt').value);toast('Message copied')}catch(_){$('#mailTxt').select();toast('Select all and copy the text')}return;
+    case 'copySubj':try{await navigator.clipboard.writeText(mailSubject());toast('Subject copied')}catch(_){toast('Could not copy')}return;
     case 'sharePdf':return pdfAction('share');
     case 'printPdf':return pdfAction('print');
     case 'dlPdf':return pdfAction('dl');

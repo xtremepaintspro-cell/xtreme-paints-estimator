@@ -65,30 +65,37 @@ function updTotals(){const t=totals();$('#tSub').textContent=money(t.sub);$('#tT
 function updWalls(){J.est.walls.forEach((w,i)=>{const o=$('#wo'+i);if(o)o.textContent=sq(w).toLocaleString()});$('#wallTot').textContent=wallTotal().toLocaleString()+' sq ft total';document.querySelectorAll('[data-usesq]').forEach(b=>b.textContent='Use '+wallTotal().toLocaleString()+' sq ft from measurements')}
 
 /* send */
-function mailBody(){const t=totals(),c=J.client;return`Hi ${c.contact||'there'},
+const mailSubject=()=>'A Fresh Look for Your Property – Complimentary Painting Estimate';
+function mailBody(){const c=J.client,n=J.palettes.length;return`Hi ${c.contact||'there'},
 
-Thank you for the opportunity to look at ${c.business||'your property'}. Attached is your free, no-obligation estimate from ${CO.name}.
+At Xtreme Paints, we believe that a well-maintained exterior creates a lasting first impression and helps protect the value of your investment.
 
-It includes ${J.palettes.length} color option${J.palettes.length>1?'s':''} showing what the property could look like, the scope of work, and our estimate${J.incContract?', along with the agreement you can sign when you are ready to move forward':''}.
+We took the initiative to prepare a complimentary, no-obligation exterior painting proposal for your property to showcase its potential and give you an idea of what a professional transformation could look like.
 
-${J.palettes.map((p,i)=>`Option ${LET[i]}, ${p.name}: ${p.colors.map((x,z)=>ZN[z]+' '+x.n+' '+x.name).join(', ')}`).join('\n')}
+Your personalized proposal includes:
 
-Estimate total: ${money(t.total)}
-This estimate is free and is valid for ${CO.valid||30} days.
+• ${n} Custom Color Option${n===1?'':'s'} – Visual renderings of your property's potential new look.
+• Detailed Scope of Work – Recommended preparation, repairs, and painting services.
+• Complimentary Estimate – A transparent breakdown of your investment.${J.incContract!==false?`
+• Service Agreement – Ready whenever you decide to move forward.`:''}
 
-Let me know which option you like best, or if you have any questions, and we will get you on the schedule.
+Whether you're considering improvements now or planning for the future, we hope this proposal provides inspiration and valuable information.
 
-Thank you,
-${CO.name}
-${CO.phone}
-${CO.email}
-${CO.web}`}
+We would love the opportunity to discuss your vision, explore additional color options, or schedule a complimentary on-site consultation at your convenience.
+
+Let's give your property the attention it deserves.
+
+Best regards,
+Harold Calzada
+Owner | Xtreme Paints LLC
+www.xtremepaints.com
+Quality Painting. Lasting Results.`}
 const pdfName=()=>('Xtreme Paints '+(J.client.business||'Proposal')).replace(/[^A-Za-z0-9 ._-]/g,'').replace(/\s+/g,' ').trim()+' Proposal.pdf';
 function renderSend(){const t=totals(),c=J.client,n=J.photos.length,made=J.palettes.reduce((s,p)=>s+(p.sig===sig(p)?J.photos.filter(ph=>p.imgs?.[ph.id]).length:0),0),need=n*J.palettes.length,si=J.scope.items.filter(i=>i.s==='in').length,so=J.scope.items.filter(i=>i.s==='out').length;
   const items=[[!!c.business,c.business?'Client: '+c.business:'Add the business name (Job step)'],[n>0,n?n+' photo'+(n>1?'s':''):'Add at least one photo'],[need>0&&made===need,made+' of '+need+' color images made'],[si>0,si?si+' items included, '+so+' not included':'Mark scope items as included (Scope step)'],[t.total>0,t.total?'Estimate total '+money(t.total):'Add prices (Estimate step)'],[!!logoInfo,logoInfo?'Logo ready':'No logo yet (Settings). A text logo will be used.']];
   $('#check').innerHTML=items.map(([ok,txt])=>`<div><span class="ok ${ok?'y':''}">${ok?'✓':'!'}</span><span>${esc(txt)}</span></div>`).join('');
   $('#choice').innerHTML='<option value="">Not chosen yet (client ticks a box)</option>'+J.palettes.map((p,i)=>`<option value="${LET[i]}" ${J.choice===LET[i]?'selected':''}>Option ${LET[i]}: ${esc(p.name)}</option>`).join('');
   $('#incContract').checked=J.incContract!==false;
-  $('#mailTo').textContent=c.email||'no client email yet';$('#mailTxt').value=mailBody();
-  $('#mailLink').href='mailto:'+encodeURIComponent(c.email||'')+'?subject='+encodeURIComponent('Your free estimate from '+CO.name+' for '+(c.business||'your property'))+'&body='+encodeURIComponent(mailBody());
+  $('#mailTo').textContent=c.email||'no client email yet';$('#mailSubj').textContent=mailSubject();$('#mailTxt').value=mailBody();
+  $('#mailLink').href='mailto:'+encodeURIComponent(c.email||'')+'?subject='+encodeURIComponent(mailSubject())+'&body='+encodeURIComponent(mailBody());
   $('#sharePdf').hidden=!(navigator.canShare&&navigator.canShare({files:[new File(['x'],'t.pdf',{type:'application/pdf'})]}))}
