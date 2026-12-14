@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="app.css?v=3">
+<link rel="stylesheet" href="app.css?v=4">
 </head>
 <body>
 <div id="lock">
@@ -41,12 +41,15 @@
 <main>
 <section class="panel" id="tab-job">
   <div class="card">
-    <div class="row" style="justify-content:space-between"><h3 style="margin:0">Saved jobs</h3><button class="dark" id="newJob">+ New job</button></div>
+    <div class="row" style="justify-content:space-between"><h2 style="margin:0">All jobs</h2><button class="dark" id="newJob">+ New job</button></div>
+    <input id="jobQ" type="search" placeholder="Search by business, contact or address" style="margin-top:12px" autocomplete="off">
+    <div class="quick" id="jobFilter"></div>
     <div class="jobs" id="jobs"><p class="mute">Loading…</p></div>
   </div>
-  <div class="card">
-    <h2>Client &amp; property</h2>
-    <p class="mute">Who the proposal is for. This goes on the cover of the PDF.</p>
+  <div class="card" id="curJob">
+    <div class="row" style="justify-content:space-between"><h2 style="margin:0">This job</h2><span id="curStatus"></span></div>
+    <p class="mute" id="curHint" style="margin-top:6px">Fill in the client, then go through the steps. Tap Save at the top when you're done.</p>
+    <div class="row" id="curGo" style="margin-bottom:12px"><button data-tab="colors">See color images</button><button data-tab="est">See estimate</button><button data-tab="send">Make or print PDF</button></div>
     <div class="grid2">
       <label class="f">Business name<input data-c="business" placeholder="e.g. Bayside Plaza" autocomplete="off"></label>
       <label class="f">Contact person<input data-c="contact" autocomplete="off"></label>
@@ -55,6 +58,14 @@
       <label class="f">Client phone<input data-c="phone" type="tel" autocomplete="off"></label>
       <label class="f">Proposal date<input id="jdate" type="date"></label>
     </div>
+  </div>
+  <div class="card">
+    <h3>Follow-up</h3>
+    <p class="mute">Where this quote stands with the client.</p>
+    <div class="seg wrap" role="group" aria-label="Status" id="stSeg"></div>
+    <div class="row" style="margin-top:12px"><button id="markSent">Mark quote sent today</button></div>
+    <div class="row" style="margin-top:10px"><input id="logNote" placeholder="Note from the call, e.g. Likes Option B, call back Friday" style="flex:1 1 240px"><button class="dark" id="logTalk">Log conversation</button></div>
+    <ul class="plain log" id="trackLog"></ul>
     <div class="row" style="margin-top:14px"><button id="delJob">Delete this job</button></div>
   </div>
 </section>
@@ -219,9 +230,9 @@
 </div>
 <div class="toast" id="toast" hidden role="status"></div>
 
-<script src="js/0.js?v=5"></script>
-<script src="js/1.js?v=5"></script>
-<script src="js/2.js?v=5"></script>
-<script src="js/3.js?v=5"></script>
+<script src="js/0.js?v=6"></script>
+<script src="js/1.js?v=6"></script>
+<script src="js/2.js?v=6"></script>
+<script src="js/3.js?v=6"></script>
 </body>
 </html>

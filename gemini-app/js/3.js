@@ -73,7 +73,7 @@ async function buildPdf(){
 async function pdfAction(kind){const b=$({share:'#sharePdf',print:'#printPdf',dl:'#dlPdf'}[kind]);let win=null;if(kind==='print'&&matchMedia('(pointer:coarse)').matches){win=window.open('','_blank');if(win)win.document.write('<p style="font:18px sans-serif;padding:20px">Building your PDF…</p>')}
   b.disabled=true;$('#pdfMsg').textContent='Building PDF…';
   try{const blob=await buildPdf();$('#pdfMsg').textContent='';const name=pdfName();
-    if(kind==='share'){const f=new File([blob],name,{type:'application/pdf'});try{await navigator.share({files:[f],title:mailSubject(),text:$('#mailTxt').value||mailBody()})}catch(e){if(e.name!=='AbortError')throw e}}
+    if(kind==='share'){const f=new File([blob],name,{type:'application/pdf'});let ok=true;try{await navigator.share({files:[f],title:mailSubject(),text:$('#mailTxt').value||mailBody()})}catch(e){ok=false;if(e.name!=='AbortError')throw e}if(ok&&J.updated){addLog('sent',J.pkg==='contract'?'Service agreement shared':'Proposal shared');save()}}
     else if(kind==='print'){const u=URL.createObjectURL(blob);if(win){win.location.href=u}else{const f=document.createElement('iframe');f.style.cssText='position:fixed;right:0;bottom:0;width:1px;height:1px;border:0;opacity:0';f.src=u;document.body.appendChild(f);f.onload=()=>{try{f.contentWindow.focus();f.contentWindow.print()}catch(e){window.open(u,'_blank')}};setTimeout(()=>{f.remove();URL.revokeObjectURL(u)},300000)}}
     else{const u=URL.createObjectURL(blob);const a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),60000)}}
   catch(e){if(win)win.close();$('#pdfMsg').textContent='';toast('Could not make the PDF: '+e.message)}b.disabled=false}
@@ -99,9 +99,12 @@ document.addEventListener('input',e=>{const t=e.target,d=t.dataset,v=t.value;
   else if(d.e){J.est[d.e]=v;updTotals()}
   else if(d.co){CO[d.co]=v;return}
   else if(t.id==='pq'){renderPick();return}
+  else if(t.id==='jobQ'){renderJobList();return}
+  else if(t.id==='logNote')return;
   else return;
   markDirty()});
 document.addEventListener('change',async e=>{const t=e.target;
+  if(t.dataset.jst){if(t.dataset.jst===J.id&&dirty){J.track.status=t.value;markDirty();renderTrack();renderJobList();return toast('Status changed. Tap Save to keep it.')}return setJobStatus(t.dataset.jst,t.value)}
   if(t.id==='photoIn'){await addFiles([...t.files]);t.value=''}
   else if(t.id==='logoIn'&&t.files[0]){try{const u=URL.createObjectURL(t.files[0]);const im=await loadImg(u);URL.revokeObjectURL(u);const s=Math.min(1,800/im.naturalWidth);const c=document.createElement('canvas');c.width=Math.round(im.naturalWidth*s);c.height=Math.round(im.naturalHeight*s);c.getContext('2d').drawImage(im,0,0,c.width,c.height);CO.logo=c.toDataURL('image/png');await loadLogo();renderSet();await api('settings.php','company',{company:CO});toast('Logo saved')}catch(_){toast('Could not save that logo')}t.value=''}});
 const beforeOn=(img,k)=>{const[key,phId]=k.split('|');const ph=J.photos.find(x=>x.id===phId);if(ph&&img){img.dataset.after=img.src;img.src=ph.d}},beforeOff=img=>{if(img&&img.dataset.after){img.src=img.dataset.after;delete img.dataset.after}};
@@ -109,6 +112,9 @@ document.addEventListener('pointerdown',e=>{const b=e.target.closest('[data-befo
 document.addEventListener('click',async e=>{const b=e.target.closest('button,a');if(!b)return;const d=b.dataset;
   if(d.tab)return showTab(d.tab);
   if(d.open)return openJob(d.open);
+  if(d.jf){jobFilter=d.jf;return renderJobList()}
+  if(d.trk){const t=J.track;if(d.trk==='sent'&&!t.sentAt)addLog('sent');else if(d.trk==='talked'&&!t.spokeAt)addLog('talked');t.status=d.trk;markDirty();renderTrack();return}
+  if(d.lgd!=null){J.track.log.splice(+d.lgd,1);markDirty();return renderTrack()}
   if(d.pk)return togglePal(d.pk);
   if(d.rmp!=null){J.palettes.splice(+d.rmp,1);markDirty();return renderColors()}
   if(d.pi!=null)return openPick(+d.pi,+d.zi);
@@ -130,6 +136,8 @@ document.addEventListener('click',async e=>{const b=e.target.closest('button,a')
     case 'save':return save();
     case 'newJob':if(dirty&&!b.dataset.armed)return twoTap(b,'Unsaved changes. Tap again for a new job',()=>{J=newJob();dirty=false;setStatus('New job');renderJob();toast('New job started')});if(!dirty){J=newJob();setStatus('New job');renderJob();toast('New job started')}return;
     case 'delJob':return twoTap(b,'Tap again to delete this job',async()=>{try{if(J.updated)await api('jobs.php','delete',{id:J.id})}catch(_){return toast('Could not delete')}J=newJob();dirty=false;setStatus('New job');renderJob();loadJobs();toast('Job deleted')});
+    case 'markSent':addLog('sent');return toast('Marked as sent today. Tap Save to keep it.');
+    case 'logTalk':{const v=$('#logNote').value.trim();addLog('talked',v);$('#logNote').value='';return toast('Conversation logged. Tap Save to keep it.')}
     case 'genAll':return genAll();
     case 'aiPal':return aiPalettes(b);
     case 'aiScope':return aiScope(b);

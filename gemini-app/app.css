@@ -125,3 +125,17 @@ summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:
 .pkg label{display:flex;gap:12px;align-items:flex-start;padding:8px 0;cursor:pointer}
 .pkg input{width:22px;height:22px;margin-top:2px;accent-color:var(--red);flex:none}
 .pkg span{display:grid}.pkg small{color:var(--mute)}
+.seg.wrap{display:flex;flex-wrap:wrap;border:0;gap:6px;overflow:visible}
+.seg.wrap button{border:1px solid var(--line);border-radius:8px}
+.jcard{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center;border:1px solid var(--line);border-radius:12px;padding:8px;background:var(--card)}
+.jcard.cur{border-color:var(--red);box-shadow:0 0 0 1px var(--red)}
+.jopen{display:grid;grid-template-columns:72px minmax(0,1fr);gap:10px;align-items:center;text-align:left;border:0;padding:0;background:none;font-weight:400;min-height:56px}
+.jopen img,.jopen .noimg{width:72px;height:54px;object-fit:cover;border-radius:8px;background:var(--line);display:block}
+.jt{display:grid;line-height:1.3}.jt b{font-size:16px}.jt small{color:var(--mute);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.jside{display:grid;gap:4px;justify-items:end}
+.jside select{width:auto;padding:6px 8px;font-size:14px}
+.stb{font-size:12px;font-weight:700;border-radius:20px;padding:3px 10px;color:#fff;white-space:nowrap}
+.log li{display:flex;gap:8px;align-items:center;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--line);font-size:15px}
+.log .x{min-height:32px;width:32px;font-size:16px}
+#jobFilter button[aria-pressed=true]{background:var(--blk);color:#fff;border-color:var(--blk)}
+@media (max-width:560px){.jcard{grid-template-columns:1fr}.jside{grid-template-columns:auto auto;justify-content:space-between;align-items:center}}
